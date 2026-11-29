@@ -8,13 +8,20 @@ const s = (id: string, date: string, startTime: string, endTime: string, logged 
 describe("per-session reminders (the default)", () => {
   const today = "2026-11-29";
 
-  it("is due once the end time has passed and the session isn't logged", () => {
+  it("is due 15 minutes after the session ends, if it isn't logged by then", () => {
     const sessions = [s("a", today, "06:30", "07:30"), s("b", today, "17:00", "19:00"), s("c", today, "20:00", "21:00")];
-    const due = dueReminders("p1", "per_session", sessions, { date: today, time: "19:05" });
+    expect(dueReminders("p1", "per_session", sessions, { date: today, time: "19:14" }).map((d) => d.dedupeKey)).toEqual(["session:a"]);
+    const due = dueReminders("p1", "per_session", sessions, { date: today, time: "19:15" });
     expect(due).toEqual([
       { kind: "session_reminder", dedupeKey: "session:a", sessionIds: ["a"] },
       { kind: "session_reminder", dedupeKey: "session:b", sessionIds: ["b"] },
     ]);
+  });
+
+  it("counts the 15 minutes across midnight", () => {
+    const late = [s("late", "2026-11-28", "22:30", "23:55")];
+    expect(dueReminders("p1", "per_session", late, { date: today, time: "00:09" })).toEqual([]);
+    expect(dueReminders("p1", "per_session", late, { date: today, time: "00:10" })).toHaveLength(1);
   });
 
   it("skips sessions that are already logged", () => {
@@ -43,10 +50,10 @@ describe("end-of-day digest", () => {
     ]);
   });
 
-  it("waits for the day's last session when it ends after 8pm", () => {
+  it("waits until 15 minutes after the day's last session when that's after 8pm", () => {
     const sessions = [s("late", today, "19:30", "21:15")];
-    expect(dueReminders("p1", "daily_digest", sessions, { date: today, time: "20:30" })).toEqual([]);
-    expect(dueReminders("p1", "daily_digest", sessions, { date: today, time: "21:15" })).toHaveLength(1);
+    expect(dueReminders("p1", "daily_digest", sessions, { date: today, time: "21:29" })).toEqual([]);
+    expect(dueReminders("p1", "daily_digest", sessions, { date: today, time: "21:30" })).toHaveLength(1);
   });
 
   it("sends nothing when everything is logged or there were no sessions today", () => {

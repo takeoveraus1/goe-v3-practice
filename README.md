@@ -16,7 +16,7 @@ Players also plan their **week** (the first screen after logging in):
 
 - **This week**: Monday to Sunday. Each session has a day, start and end time, a type (**workout / training / game**), an optional name, and the focus areas it works on. Sessions can repeat weekly, and an empty week can be filled by copying last week.
 - **Logging a session**: did it happen, **hours on each focus area** (taken from the current training block, not a fixed list), how it went, how they felt, confidence, and a free-text note. Hours add up per focus area for the week and for the block.
-- **Reminders**: once a session's end time passes and it isn't logged, the player gets a reminder email in their own time zone. They choose **after each session** (default), **one summary at the end of the day**, or **off**. Every email has a one-tap stop link. See "Session reminders" below for switching email on.
+- **Reminders**: if a session isn't logged **15 minutes after it ends**, the player gets a reminder by **email, text message or both**, in their own time zone. They choose **after each session** (default) or **one summary at the end of the day** (8pm), or **off**. Every email and text has a one-tap stop link. See "Session reminders" below for switching sending on.
 
 Coaches share an invite code. Athletes enter it when they sign up, or later on their plan page. The coach then sees every athlete's block, context and latest trends, the review points coming up, and the check-ins waiting for feedback. Coaches can edit any part of an athlete's plan except the check-ins.
 
@@ -64,28 +64,42 @@ What happens on each deploy:
 - Logins are signed with `SESSION_SECRET` if it's set, otherwise with a key derived from the database token. Setting `SESSION_SECRET` later signs everyone out once.
 - Pushing to the main branch redeploys automatically.
 
-## Session reminders (email)
+## Session reminders (email and text)
 
-The reminder job is built and tested, but **no emails go out until you switch email on**. Until then the app works as normal and the reminders page says email isn't on yet. Demo accounts (`…@goe.test`) are never emailed.
+The reminder job is built and tested, but **nothing is sent until you switch sending on**. Until then the app works as normal and the Reminders page says sending isn't on yet. Demo accounts (`…@goe.test`) are never emailed or texted.
 
-What it needs (all in Vercel → Settings → Environment Variables, then redeploy):
+**Email**: set these in Vercel → Settings → Environment Variables, then redeploy:
 
 | Variable | What it is |
 |---|---|
 | `RESEND_API_KEY` | API key from [Resend](https://resend.com), the email service. |
 | `EMAIL_FROM` | Who the email is from, e.g. `GOE <reminders@your-domain.com>`. The domain has to be verified in Resend. |
 | `EMAIL_REPLY_TO` | Optional. Where replies go. |
-| `CRON_SECRET` | Any long random string. It locks the reminder job so only your scheduler can run it. |
-| `APP_URL` | Optional. The app's address for links in emails. Defaults to the Vercel production address. |
 
-Then something has to call the reminder job every 10 minutes:
+**Text messages**: set these, then redeploy:
+
+| Variable | What it is |
+|---|---|
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From the [Twilio](https://www.twilio.com) console. |
+| `TWILIO_FROM` | Who the text is from: a Twilio mobile number (`+61…`), or a sender name such as `GOE` (players can't reply to a name). Or set `TWILIO_MESSAGING_SERVICE_SID` instead. |
+
+Players turn texts on and add their mobile number on the Reminders page. Texts are billed per 160-character segment; a typical reminder with its two links is 3 segments.
+
+**Both**:
+
+| Variable | What it is |
+|---|---|
+| `CRON_SECRET` | Any long random string. It locks the reminder job so only your scheduler can run it. |
+| `APP_URL` | Optional. The app's address for links. Defaults to the Vercel production address. |
+
+Then something has to call the reminder job **every minute**, so reminders arrive right at the 15-minute mark:
 
 ```
 GET https://<your-app>/api/cron/reminders
 Authorization: Bearer <CRON_SECRET>
 ```
 
-A free scheduler such as cron-job.org works (it can send the header). On Vercel's Pro plan, a Vercel Cron Job can do it instead. Running it more often is harmless: each reminder is only ever sent once. Without a scheduler, nothing is sent.
+A free scheduler such as cron-job.org works (it can send the header). On Vercel's Pro plan, a Vercel Cron Job can do it instead. Each reminder is only ever sent once, however often the job runs. Without a scheduler, nothing is sent.
 
 ## Project layout
 
@@ -119,4 +133,4 @@ Stack: Next.js 16, React 19, TypeScript, Tailwind CSS 4, Drizzle ORM on SQLite/l
 
 ## Not in this version yet
 
-Password reset and email verification, email invites, rate limiting on login, more than one coach per athlete, push notifications (reminders are email only, built so push can be added as another channel), and the end-of-block report.
+Password reset and email verification, email invites, rate limiting on login, more than one coach per athlete, push notifications (reminders are email and text, built so push can be added as another channel), and the end-of-block report.

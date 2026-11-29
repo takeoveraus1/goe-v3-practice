@@ -31,6 +31,8 @@ export const users = sqliteTable(
     inviteCode: text("invite_code"),
     /** IANA time zone reported by the person's browser, e.g. Australia/Sydney. Reminders use it. */
     timeZone: text("time_zone"),
+    /** Mobile number in international format (+61412345678), for text reminders. */
+    phone: text("phone"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email), uniqueIndex("users_invite_code_idx").on(t.inviteCode)],
@@ -291,10 +293,14 @@ export const v3NotificationPrefs = sqliteTable("v3_notification_prefs", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   mode: text("mode", { enum: REMINDER_MODES }).notNull().default("per_session"),
+  /** Reminders by email (on unless turned off). */
+  emailOn: integer("email_on", { mode: "boolean" }).notNull().default(true),
+  /** Reminders by text message (needs a mobile number on the account). */
+  smsOn: integer("sms_on", { mode: "boolean" }).notNull().default(false),
   updatedAt: integer("updated_at", { mode: "number" }),
 });
 
-export const NOTIFICATION_CHANNELS = ["email"] as const;
+export const NOTIFICATION_CHANNELS = ["email", "sms"] as const;
 export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];
 
 /**
@@ -310,7 +316,7 @@ export const v3Notifications = sqliteTable(
       .references(() => users.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["session_reminder", "daily_digest"] }).notNull(),
     channel: text("channel", { enum: NOTIFICATION_CHANNELS }).notNull(),
-    /** e.g. "session:<id>" or "digest:<athlete>:<date>". */
+    /** e.g. "session:<id>" or "digest:<athlete>:<date>", with ":sms" on the end for texts. */
     dedupeKey: text("dedupe_key").notNull(),
     /** Sessions this reminder is about. */
     sessionIds: text("session_ids", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),

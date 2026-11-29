@@ -76,9 +76,16 @@ export async function hoursByCategory(athleteId: string, from: string, to: strin
   return totals;
 }
 
-export async function getReminderMode(athleteId: string): Promise<ReminderMode> {
+export interface ReminderPrefs {
+  mode: ReminderMode;
+  emailOn: boolean;
+  smsOn: boolean;
+}
+
+/** A player's reminder settings. No row yet = the defaults: after each session, by email. */
+export async function getReminderPrefs(athleteId: string): Promise<ReminderPrefs> {
   const prefs = await db.query.v3NotificationPrefs.findFirst({ where: eq(v3NotificationPrefs.athleteId, athleteId) });
-  return prefs?.mode ?? "per_session";
+  return { mode: prefs?.mode ?? "per_session", emailOn: prefs?.emailOn ?? true, smsOn: prefs?.smsOn ?? false };
 }
 
 /** Whether the previous week has sessions that could be copied into this one. */

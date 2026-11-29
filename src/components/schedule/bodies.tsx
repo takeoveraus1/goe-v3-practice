@@ -15,12 +15,13 @@ import { addDays, formatDate, formatTimeRange, isIsoDate, startOfWeek, weekDates
 import { cn } from "@/lib/cn";
 import {
   blockForDate,
-  getReminderMode,
+  getReminderPrefs,
   getScheduleBlocks,
   getSession,
   getSessionsBetween,
   hoursByCategory,
   previousWeekCount,
+  type ReminderPrefs,
   type ScheduleBlock,
   type WeekSession,
 } from "@/lib/schedule/data";
@@ -41,6 +42,12 @@ const TYPE_BAR: Record<SessionType, string> = { workout: "bg-accent", training: 
 
 async function clock() {
   return localNow(await viewerTimeZone());
+}
+
+function reminderSummary(prefs: ReminderPrefs | null): string {
+  if (!prefs || prefs.mode === "off" || (!prefs.emailOn && !prefs.smsOn)) return "Off";
+  const how = prefs.emailOn && prefs.smsOn ? "email + text" : prefs.smsOn ? "text" : "email";
+  return `${REMINDER_MODE_META[prefs.mode].label} · ${how}`;
 }
 
 function sessionName(s: { title: string | null; type: SessionType }) {
@@ -160,11 +167,11 @@ export async function WeekBody({
   const sunday = days[6];
   const isCurrent = monday === startOfWeek(now.date);
 
-  const [sessions, blocks, prevCount, mode] = await Promise.all([
+  const [sessions, blocks, prevCount, prefs] = await Promise.all([
     getSessionsBetween(athleteId, monday, sunday),
     getScheduleBlocks(athleteId),
     canEdit ? previousWeekCount(athleteId, monday) : Promise.resolve(0),
-    canEdit ? getReminderMode(athleteId) : Promise.resolve(null),
+    canEdit ? getReminderPrefs(athleteId) : Promise.resolve(null),
   ]);
   const weekBlocks = blocks.filter((b) => b.startDate <= sunday && b.endDate >= monday && b.categories.length > 0);
   const [weekHours, ...blockHours] = await Promise.all([
@@ -314,7 +321,7 @@ export async function WeekBody({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link href="/athlete/reminders" className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm text-ink-2 hover:text-ink">
               <BellRing className="size-4 text-accent" aria-hidden />
-              Reminders: <span className="font-medium text-ink">{REMINDER_MODE_META[mode ?? "per_session"].label}</span>
+              Reminders: <span className="font-medium text-ink">{reminderSummary(prefs)}</span>
               <span className="text-accent">Change</span>
             </Link>
             {sessions.length > 0 && prevCount > 0 ? <CopyLastWeekButton athleteId={athleteId} weekStart={monday} count={prevCount} /> : null}
@@ -424,7 +431,7 @@ export async function SessionBody({ sessionId, athleteId, viewerRole, base }: { 
         <>
           {status === "planned" ? (
             <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-3">
-              This session hasn&apos;t finished yet. You can log it now, or wait for the reminder after it ends.
+              This session hasn&apos;t finished yet. You can log it now, or wait for the reminder 15 minutes after it ends.
             </p>
           ) : null}
           <LogForm
