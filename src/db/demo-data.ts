@@ -6,11 +6,14 @@
  *   Jordan – pre-season block, week 3 check-in open, next block lined up, full road map.
  *   Mia    – coming back from an ankle injury; week 3 checked in, waiting for feedback.
  *   Tom    – nothing set up yet, to show the empty starting point.
+ *
+ * Jordan and Mia also get a weekly schedule (see demo-schedule.ts).
  */
 import { DEMO_INVITE_CODE, DEMO_PASSWORD } from "../config/demo";
 import { hashPassword } from "../lib/auth/password";
 import { db } from "./index";
 import { seedDemoPlans, wipePlans } from "./demo-plans";
+import { seedDemoSchedules } from "./demo-schedule";
 import { athleteProfiles, users } from "./schema";
 
 /** Deletes every row in every table. */
@@ -44,4 +47,5 @@ export async function seedDemoData(today: string): Promise<void> {
   }
 
   await seedDemoPlans(today);
+  await seedDemoSchedules(today);
 }

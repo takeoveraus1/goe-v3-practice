@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * GOE Platform – Version 3 Practice. Accounts (athletes and coaches, linked by a
@@ -29,6 +29,8 @@ export const users = sqliteTable(
     role: text("role", { enum: ["athlete", "coach"] }).notNull(),
     /** Coaches share this code so athletes can join their roster. */
     inviteCode: text("invite_code"),
+    /** IANA time zone reported by the person's browser, e.g. Australia/Sydney. Reminders use it. */
+    timeZone: text("time_zone"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email), uniqueIndex("users_invite_code_idx").on(t.inviteCode)],
@@ -210,6 +212,121 @@ export const v3Milestones = sqliteTable(
   (t) => [index("v3_milestones_athlete_idx").on(t.athleteId, t.date)],
 );
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Weekly schedule, session logging and post-session reminders.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const SESSION_TYPES = ["workout", "training", "game"] as const;
+export type SessionType = (typeof SESSION_TYPES)[number];
+
+/** A planned workout, training session or game on the player's week. */
+export const v3Sessions = sqliteTable(
+  "v3_sessions",
+  {
+    id: id(),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The training block the date falls in, when there is one. */
+    blockId: text("block_id").references(() => v3Blocks.id, { onDelete: "set null" }),
+    /** Sessions added together with "repeat weekly" share a series id. */
+    seriesId: text("series_id"),
+    /** YYYY-MM-DD, in the player's own calendar. */
+    date: text("date").notNull(),
+    /** HH:MM, local time. */
+    startTime: text("start_time").notNull(),
+    /** HH:MM, local time. The reminder goes out once this has passed. */
+    endTime: text("end_time").notNull(),
+    type: text("type", { enum: SESSION_TYPES }).notNull(),
+    /** Optional name, e.g. "Workout A". */
+    title: text("title"),
+    /** Focus areas (v3_categories ids) planned for this session. */
+    plannedCategoryIds: text("planned_category_ids", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at", { mode: "number" }),
+  },
+  (t) => [index("v3_sessions_athlete_date_idx").on(t.athleteId, t.date), index("v3_sessions_series_idx").on(t.seriesId)],
+);
+
+/** What the player logged after a session. One per session. */
+export const v3SessionLogs = sqliteTable("v3_session_logs", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => v3Sessions.id, { onDelete: "cascade" }),
+  /** Did the session happen? */
+  completed: integer("completed", { mode: "boolean" }).notNull(),
+  howItWent: text("how_it_went"),
+  /** 1 (rough) – 5 (great). */
+  feeling: integer("feeling"),
+  /** 1 (low) – 5 (high). */
+  confidence: integer("confidence"),
+  /** "Anything else" – free text, the more detail the better. */
+  notes: text("notes"),
+  loggedAt: integer("logged_at", { mode: "number" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "number" }),
+});
+
+/** Hours spent on one focus area in one session. Totals per week and block are added up from these. */
+export const v3SessionHours = sqliteTable(
+  "v3_session_hours",
+  {
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => v3Sessions.id, { onDelete: "cascade" }),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => v3Categories.id, { onDelete: "cascade" }),
+    hours: real("hours").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.categoryId] })],
+);
+
+export const REMINDER_MODES = ["per_session", "daily_digest", "off"] as const;
+export type ReminderMode = (typeof REMINDER_MODES)[number];
+
+/** How each player wants to be reminded. No row = the default (one reminder per session). */
+export const v3NotificationPrefs = sqliteTable("v3_notification_prefs", {
+  athleteId: text("athlete_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  mode: text("mode", { enum: REMINDER_MODES }).notNull().default("per_session"),
+  updatedAt: integer("updated_at", { mode: "number" }),
+});
+
+export const NOTIFICATION_CHANNELS = ["email"] as const;
+export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];
+
+/**
+ * Outbox: every reminder is written here first, then a channel sends it.
+ * The dedupe key makes sure nobody is reminded twice about the same thing.
+ */
+export const v3Notifications = sqliteTable(
+  "v3_notifications",
+  {
+    id: id(),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["session_reminder", "daily_digest"] }).notNull(),
+    channel: text("channel", { enum: NOTIFICATION_CHANNELS }).notNull(),
+    /** e.g. "session:<id>" or "digest:<athlete>:<date>". */
+    dedupeKey: text("dedupe_key").notNull(),
+    /** Sessions this reminder is about. */
+    sessionIds: text("session_ids", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    subject: text("subject").notNull(),
+    bodyText: text("body_text").notNull(),
+    linkUrl: text("link_url"),
+    status: text("status", { enum: ["pending", "sent", "failed", "skipped"] }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    /** Why it failed or was skipped (e.g. email not configured yet). */
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+    sentAt: integer("sent_at", { mode: "number" }),
+  },
+  (t) => [uniqueIndex("v3_notifications_dedupe_idx").on(t.dedupeKey), index("v3_notifications_status_idx").on(t.status)],
+);
+
 export const usersRelations = relations(users, ({ one }) => ({
   athleteProfile: one(athleteProfiles, { fields: [users.id], references: [athleteProfiles.userId] }),
 }));
@@ -244,6 +361,19 @@ export const v3GoalStepsRelations = relations(v3GoalSteps, ({ one }) => ({
   goal: one(v3Goals, { fields: [v3GoalSteps.goalId], references: [v3Goals.id] }),
 }));
 
+export const v3SessionsRelations = relations(v3Sessions, ({ one, many }) => ({
+  log: one(v3SessionLogs, { fields: [v3Sessions.id], references: [v3SessionLogs.sessionId] }),
+  hours: many(v3SessionHours),
+}));
+
+export const v3SessionLogsRelations = relations(v3SessionLogs, ({ one }) => ({
+  session: one(v3Sessions, { fields: [v3SessionLogs.sessionId], references: [v3Sessions.id] }),
+}));
+
+export const v3SessionHoursRelations = relations(v3SessionHours, ({ one }) => ({
+  session: one(v3Sessions, { fields: [v3SessionHours.sessionId], references: [v3Sessions.id] }),
+}));
+
 export type User = typeof users.$inferSelect;
 export type AthleteProfile = typeof athleteProfiles.$inferSelect;
 export type V3Profile = typeof v3Profiles.$inferSelect;
@@ -254,3 +384,7 @@ export type V3CheckInTrend = typeof v3CheckInTrends.$inferSelect;
 export type V3Goal = typeof v3Goals.$inferSelect;
 export type V3GoalStep = typeof v3GoalSteps.$inferSelect;
 export type V3Milestone = typeof v3Milestones.$inferSelect;
+export type V3Session = typeof v3Sessions.$inferSelect;
+export type V3SessionLog = typeof v3SessionLogs.$inferSelect;
+export type V3SessionHours = typeof v3SessionHours.$inferSelect;
+export type V3Notification = typeof v3Notifications.$inferSelect;

@@ -12,6 +12,12 @@ An athlete logs in and sees, on one page:
 - **Goals**: two at most, the **most pressing** one and the **longer-term** one, each with an optional target date and **step-by-step action steps** that tick off from the plan.
 - **Road map**: dated milestones such as trials or the season start, on one timeline with block dates, review points and goal dates.
 
+Players also plan their **week** (the first screen after logging in):
+
+- **This week**: Monday to Sunday. Each session has a day, start and end time, a type (**workout / training / game**), an optional name, and the focus areas it works on. Sessions can repeat weekly, and an empty week can be filled by copying last week.
+- **Logging a session**: did it happen, **hours on each focus area** (taken from the current training block, not a fixed list), how it went, how they felt, confidence, and a free-text note. Hours add up per focus area for the week and for the block.
+- **Reminders**: once a session's end time passes and it isn't logged, the player gets a reminder email in their own time zone. They choose **after each session** (default), **one summary at the end of the day**, or **off**. Every email has a one-tap stop link. See "Session reminders" below for switching email on.
+
 Coaches share an invite code. Athletes enter it when they sign up, or later on their plan page. The coach then sees every athlete's block, context and latest trends, the review points coming up, and the check-ins waiting for feedback. Coaches can edit any part of an athlete's plan except the check-ins.
 
 ## Keep it private (access code)
@@ -58,15 +64,39 @@ What happens on each deploy:
 - Logins are signed with `SESSION_SECRET` if it's set, otherwise with a key derived from the database token. Setting `SESSION_SECRET` later signs everyone out once.
 - Pushing to the main branch redeploys automatically.
 
+## Session reminders (email)
+
+The reminder job is built and tested, but **no emails go out until you switch email on**. Until then the app works as normal and the reminders page says email isn't on yet. Demo accounts (`…@goe.test`) are never emailed.
+
+What it needs (all in Vercel → Settings → Environment Variables, then redeploy):
+
+| Variable | What it is |
+|---|---|
+| `RESEND_API_KEY` | API key from [Resend](https://resend.com), the email service. |
+| `EMAIL_FROM` | Who the email is from, e.g. `GOE <reminders@your-domain.com>`. The domain has to be verified in Resend. |
+| `EMAIL_REPLY_TO` | Optional. Where replies go. |
+| `CRON_SECRET` | Any long random string. It locks the reminder job so only your scheduler can run it. |
+| `APP_URL` | Optional. The app's address for links in emails. Defaults to the Vercel production address. |
+
+Then something has to call the reminder job every 10 minutes:
+
+```
+GET https://<your-app>/api/cron/reminders
+Authorization: Bearer <CRON_SECRET>
+```
+
+A free scheduler such as cron-job.org works (it can send the header). On Vercel's Pro plan, a Vercel Cron Job can do it instead. Running it more often is harmless: each reminder is only ever sent once. Without a scheduler, nothing is sent.
+
 ## Project layout
 
 ```
 src/
   app/                 pages: login, register, athlete/…, coach/…, actions/ (all writes; each checks access)
-  components/          UI: v3/ (plan, check-ins, forms, shell), auth, ui primitives, brand logo
+  components/          UI: v3/ (plan, check-ins, forms, shell), schedule/ (week, session and log forms), auth, ui primitives, brand logo
   config/              v3.ts (archetypes, contexts, trends, limits), app name, demo accounts
   db/                  Drizzle schema, migrations runner, deploy step, demo data
-  lib/                 auth (passwords, signed session cookie, access checks), dates, v3/ (block weeks, road map, queries)
+  lib/                 auth (passwords, signed session cookie, access checks), dates, v3/ (block weeks, road map, queries),
+                       schedule/ (week view, clock), reminders/ (what's due, wording, the job), notify/ (email channel)
   proxy.ts             keeps signed-out visitors on the login page and athletes/coaches in their own areas
 drizzle/               SQL migrations
 tests/e2e/             Playwright end-to-end tests
@@ -89,4 +119,4 @@ Stack: Next.js 16, React 19, TypeScript, Tailwind CSS 4, Drizzle ORM on SQLite/l
 
 ## Not in this version yet
 
-Password reset and email verification, email invites, rate limiting on login, more than one coach per athlete, and notifications.
+Password reset and email verification, email invites, rate limiting on login, more than one coach per athlete, push notifications (reminders are email only, built so push can be added as another channel), and the end-of-block report.

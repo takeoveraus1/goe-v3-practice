@@ -6,6 +6,13 @@ const MESSAGES: Record<string, string> = {
   "block-deleted": "Training block deleted.",
   goals: "Action Steps saved.",
   roadmap: "Player Roadmap saved.",
+  added: "Session added to your week.",
+  repeated: "Session added – and repeated for the coming weeks.",
+  updated: "Session updated.",
+  deleted: "Session deleted.",
+  copied: "Last week's sessions are in. Change anything that's different this week.",
+  logged: "Logged – nice work. It all goes into your end-of-block report.",
+  skipped: "Marked as didn't happen.",
   coach: "You're now linked with your coach. They can see your plan and leave feedback on your check-ins.",
 };
 

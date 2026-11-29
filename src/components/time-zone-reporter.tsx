@@ -28,3 +28,15 @@ export function TimeZoneReporter() {
   }, []);
   return null;
 }
+
+/**
+ * Saves the player's time zone on their account so reminder emails go out in
+ * their local time. Only calls the server when it has changed.
+ */
+export function SaveTimeZone({ saved, save }: { saved: string | null; save: (zone: string) => Promise<void> }) {
+  useEffect(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && zone !== saved) void save(zone);
+  }, [saved, save]);
+  return null;
+}

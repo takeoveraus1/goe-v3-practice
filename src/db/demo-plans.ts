@@ -10,7 +10,23 @@ import { eq, inArray } from "drizzle-orm";
 import type { V3Trend } from "../config/v3";
 import { addDays } from "../lib/dates";
 import { db } from "./index";
-import { users, v3Blocks, v3Categories, v3CheckIns, v3CheckInTrends, v3Goals, v3GoalSteps, v3Milestones, v3Profiles, type V3ReviewPoint } from "./schema";
+import {
+  users,
+  v3Blocks,
+  v3Categories,
+  v3CheckIns,
+  v3CheckInTrends,
+  v3Goals,
+  v3GoalSteps,
+  v3Milestones,
+  v3NotificationPrefs,
+  v3Notifications,
+  v3Profiles,
+  v3SessionHours,
+  v3SessionLogs,
+  v3Sessions,
+  type V3ReviewPoint,
+} from "./schema";
 
 const at = (iso: string, hour = 9) => Date.parse(`${iso}T${String(hour).padStart(2, "0")}:00:00Z`);
 
@@ -43,6 +59,11 @@ export async function topUpDemoRoadmaps(today: string): Promise<number> {
 
 /** Deletes every plan row. */
 export async function wipePlans() {
+  await db.delete(v3Notifications);
+  await db.delete(v3NotificationPrefs);
+  await db.delete(v3SessionHours);
+  await db.delete(v3SessionLogs);
+  await db.delete(v3Sessions);
   await db.delete(v3CheckInTrends);
   await db.delete(v3CheckIns);
   await db.delete(v3Categories);

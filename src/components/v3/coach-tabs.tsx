@@ -8,8 +8,10 @@ export function V3CoachTabs({ athleteId, unread }: { athleteId: string; unread: 
   const pathname = usePathname();
   const base = `/coach/athletes/${athleteId}`;
   const onCheckIns = pathname.startsWith(`${base}/check-ins`);
+  const onWeek = pathname.startsWith(`${base}/week`);
   const tabs = [
-    { href: base, label: "Dashboard", active: !onCheckIns, dot: false },
+    { href: base, label: "Dashboard", active: !onCheckIns && !onWeek, dot: false },
+    { href: `${base}/week`, label: "Schedule", active: onWeek, dot: false },
     { href: `${base}/check-ins`, label: "Check-ins", active: onCheckIns, dot: unread > 0 },
   ];
   return (

@@ -8,6 +8,7 @@ const v3Login = login;
 
 test("the app is clearly labelled and the dashboard is stacked in the agreed order @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await page.getByRole("link", { name: "Dashboard" }).first().click();
   await expect(page).toHaveURL(/\/athlete$/);
   await expect(page).toHaveTitle(/GOE V3 Practice/);
   await expect(page.getByText(V3_LABEL)).toBeVisible();
@@ -68,6 +69,7 @@ test("athlete's weekly check-in rates every focus area and has a journal", async
 
 test("athlete ticks off an action step on the dashboard, and editing the steps keeps the tick", async ({ page }) => {
   await v3Login(page, "jordan@goe.test");
+  await page.goto("/athlete");
   const step = page.getByRole("checkbox", { name: /Step 3: Weekly film with Sam/ });
   await expect(step).toHaveAttribute("aria-checked", "false");
   await step.click();
@@ -102,6 +104,7 @@ test("block dates can't overlap another block or run too long", async ({ page })
 
 test("a new athlete sets up their whole plan from scratch", async ({ page }) => {
   await v3Login(page, "tom@goe.test");
+  await page.goto("/athlete");
   await expect(page.getByText("Set up the plan in this order")).toBeVisible();
   await expect(page.getByRole("link", { name: /Identity & Archetype\s*Do this next/ })).toBeVisible();
 
@@ -186,7 +189,7 @@ test("coach sees review points and leaves feedback on a check-in", async ({ page
 test("each role stays in its own area", async ({ page }) => {
   await v3Login(page, "jordan@goe.test");
   await page.goto("/coach");
-  await expect(page).toHaveURL(/\/athlete$/);
+  await expect(page).toHaveURL(/\/athlete\/week$/);
   const response = await page.goto("/athlete/blocks/not-a-real-block");
   expect(response?.status()).toBe(404);
 });

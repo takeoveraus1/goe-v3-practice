@@ -9,10 +9,17 @@ import { homePathFor, readSessionToken, SESSION_COOKIE } from "@/lib/auth/sessio
  * 2. Optimistic route protection from the signed session cookie (no database).
  *    Pages and server actions re-check the session against the database.
  */
+/**
+ * Reachable without the access code: the code page itself, and the "stop these
+ * reminders" link in emails (signed per player). /api/cron/* has its own secret
+ * and is left out of the matcher below.
+ */
+const OPEN_PATHS = new Set(["/access", "/reminders/stop"]);
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (pathname !== "/access" && !(await hasAccess(request.cookies.get(ACCESS_COOKIE)?.value))) {
+  if (!OPEN_PATHS.has(pathname) && !(await hasAccess(request.cookies.get(ACCESS_COOKIE)?.value))) {
     const url = new URL("/access", request.url);
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
@@ -32,6 +39,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Every page; static files, images and robots.txt pass straight through.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|txt)$).*)"],
+  // Every page; static files, images, robots.txt and the cron endpoints pass straight through.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/cron/|.*\\.(?:png|jpg|jpeg|svg|ico|webp|txt)$).*)"],
 };

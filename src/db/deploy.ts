@@ -12,6 +12,7 @@ import { databaseConfig } from "./config";
 import { db } from "./index";
 import { isDatabaseEmpty, seedDemoData } from "./demo-data";
 import { topUpDemoRoadmaps } from "./demo-plans";
+import { seedDemoSchedules } from "./demo-schedule";
 
 async function main() {
   const config = databaseConfig();
@@ -40,6 +41,9 @@ async function main() {
       // Demo athletes loaded before the Player Roadmap existed get its demo aim (never overwrites).
       const updated = await topUpDemoRoadmaps(todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE));
       if (updated) console.log(`✓ Added the Player Roadmap aim to ${updated} demo athlete(s).`);
+      // Demo athletes loaded before the weekly schedule existed get a demo week (only if they have no sessions).
+      const scheduled = await seedDemoSchedules(todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE));
+      if (scheduled) console.log(`✓ Added a demo weekly schedule for ${scheduled} demo athlete(s).`);
     }
   }
 }

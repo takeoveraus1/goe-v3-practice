@@ -15,6 +15,13 @@
       "when": 1795056449140,
       "tag": "0001_roadmap_aim",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795921085573,
+      "tag": "0002_weekly_schedule",
+      "breakpoints": true
     }
   ]
 }

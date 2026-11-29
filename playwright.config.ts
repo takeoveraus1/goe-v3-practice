@@ -33,6 +33,7 @@ export default defineConfig({
       DATABASE_URL: "file:./data/e2e.db",
       SESSION_SECRET: "e2e-only-secret-not-for-production-use-0000000000",
       APP_TIMEZONE: "Australia/Sydney",
+      CRON_SECRET: "e2e-cron-secret",
     },
   },
 });

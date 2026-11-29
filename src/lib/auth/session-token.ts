@@ -46,6 +46,13 @@ async function secretKey(): Promise<Uint8Array> {
   return encoder.encode(DEV_SECRET);
 }
 
+/** Hex HMAC of a value with the app's signing key – for links that must not be guessable (e.g. "stop reminders"). */
+export async function signValue(value: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", (await secretKey()) as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+  return Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function signSession(payload: SessionPayload): Promise<string> {
   return new SignJWT({ role: payload.role })
     .setProtectedHeader({ alg: "HS256" })
@@ -67,6 +74,7 @@ export async function readSessionToken(token: string | undefined): Promise<Sessi
   }
 }
 
+/** Where each role lands after logging in. Players start on their week. */
 export function homePathFor(role: Role): string {
-  return role === "coach" ? "/coach" : "/athlete";
+  return role === "coach" ? "/coach" : "/athlete/week";
 }
