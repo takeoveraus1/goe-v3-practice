@@ -16,7 +16,7 @@ Players also plan their **week** (the first screen after logging in):
 
 - **This week**: Monday to Sunday. Each session has a day, start and end time, a type (**workout / training / game**), an optional name, and the focus areas it works on. Sessions can repeat weekly, and an empty week can be filled by copying last week.
 - **Logging a session**: did it happen, **hours on each focus area** (taken from the current training block, not a fixed list), how it went, how they felt, confidence, and a free-text note. Hours add up per focus area for the week and for the block.
-- **Reminders**: if a session isn't logged **15 minutes after it ends**, the player gets a reminder by **email, text message or both**, in their own time zone. They choose **after each session** (default) or **one summary at the end of the day** (8pm), or **off**. Every email and text has a one-tap stop link. See "Session reminders" below for switching sending on.
+- **Reminders**: if a session isn't logged **15 minutes after it ends**, the player gets a reminder by **email and text**, in their own time zone. Players can't turn reminders off or choose how they get them: it's one app-wide setting (`REMINDER_POLICY` in `src/config/schedule.ts`), which can also switch everyone to one end-of-day summary. Players give a mobile number when they sign up; anyone without one is asked for it on their week. See "Session reminders" below for switching sending on.
 
 Coaches share an invite code. Athletes enter it when they sign up, or later on their plan page. The coach then sees every athlete's block, context and latest trends, the review points coming up, and the check-ins waiting for feedback. Coaches can edit any part of an athlete's plan except the check-ins.
 
@@ -68,6 +68,8 @@ What happens on each deploy:
 
 The reminder job is built and tested, but **nothing is sent until you switch sending on**. Until then the app works as normal and the Reminders page says sending isn't on yet. Demo accounts (`…@goe.test`) are never emailed or texted.
 
+**Free test mode.** Both services have one that only reaches you, so you can try it on the live site without anyone else getting messages. Resend can send from `onboarding@resend.dev` to the email you signed up with. A Twilio trial only texts numbers you've verified. To trigger a check without a scheduler, open `https://<your-app>/api/cron/reminders?key=<CRON_SECRET>` in a browser.
+
 **Email**: set these in Vercel → Settings → Environment Variables, then redeploy:
 
 | Variable | What it is |
@@ -83,7 +85,7 @@ The reminder job is built and tested, but **nothing is sent until you switch sen
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From the [Twilio](https://www.twilio.com) console. |
 | `TWILIO_FROM` | Who the text is from: a Twilio mobile number (`+61…`), or a sender name such as `GOE` (players can't reply to a name). Or set `TWILIO_MESSAGING_SERVICE_SID` instead. |
 
-Players turn texts on and add their mobile number on the Reminders page. Texts are billed per 160-character segment; a typical reminder with its two links is 3 segments.
+Texts go to the mobile number on each player's account. They're billed per 160-character segment; a typical reminder (message plus the link to log it) is 2 segments.
 
 **Both**:
 

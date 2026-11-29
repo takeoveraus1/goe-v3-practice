@@ -7,14 +7,13 @@
  *   daily_digest: one reminder per day covering that day's unlogged sessions,
  *     sent at 8pm local time, or 15 minutes after the day's last session ends
  *     if that's later.
- *   off: nothing.
  *
  * Everything is in the player's own time zone. Sessions that ended more than a
  * day ago are left alone, so a late or first run never sends a pile of old
  * reminders. The dedupe key stops the same reminder going out twice.
  */
-import { REMINDER_DELAY_MINUTES } from "@/config/schedule";
-import type { ReminderMode, SessionType } from "@/db/schema";
+import { REMINDER_DELAY_MINUTES, type ReminderMode } from "@/config/schedule";
+import type { SessionType } from "@/db/schema";
 import { fromMinutes, minutesSinceEnd, toMinutes, type LocalNow } from "@/lib/schedule/time";
 
 export const REMINDER_LOOKBACK_MINUTES = 24 * 60;
@@ -43,7 +42,6 @@ export function dueReminders(
   now: LocalNow,
   delayMinutes: number = REMINDER_DELAY_MINUTES,
 ): PlannedReminder[] {
-  if (mode === "off") return [];
   const waiting = sessions.filter((s) => {
     if (s.logged) return false;
     const since = minutesSinceEnd(s.date, s.endTime, now);

@@ -31,7 +31,7 @@ export const users = sqliteTable(
     inviteCode: text("invite_code"),
     /** IANA time zone reported by the person's browser, e.g. Australia/Sydney. Reminders use it. */
     timeZone: text("time_zone"),
-    /** Mobile number in international format (+61412345678), for text reminders. */
+    /** Mobile number in international format (+61412345678). Required for players: reminders are texted to it. */
     phone: text("phone"),
     createdAt: createdAt(),
   },
@@ -283,22 +283,6 @@ export const v3SessionHours = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.categoryId] })],
 );
-
-export const REMINDER_MODES = ["per_session", "daily_digest", "off"] as const;
-export type ReminderMode = (typeof REMINDER_MODES)[number];
-
-/** How each player wants to be reminded. No row = the default (one reminder per session). */
-export const v3NotificationPrefs = sqliteTable("v3_notification_prefs", {
-  athleteId: text("athlete_id")
-    .primaryKey()
-    .references(() => users.id, { onDelete: "cascade" }),
-  mode: text("mode", { enum: REMINDER_MODES }).notNull().default("per_session"),
-  /** Reminders by email (on unless turned off). */
-  emailOn: integer("email_on", { mode: "boolean" }).notNull().default(true),
-  /** Reminders by text message (needs a mobile number on the account). */
-  smsOn: integer("sms_on", { mode: "boolean" }).notNull().default(false),
-  updatedAt: integer("updated_at", { mode: "number" }),
-});
 
 export const NOTIFICATION_CHANNELS = ["email", "sms"] as const;
 export type NotificationChannelName = (typeof NOTIFICATION_CHANNELS)[number];

@@ -33,10 +33,6 @@ describe("per-session reminders (the default)", () => {
     const due = dueReminders("p1", "per_session", sessions, { date: today, time: "08:00" });
     expect(due.map((d) => d.dedupeKey)).toEqual(["session:recent"]);
   });
-
-  it("sends nothing when reminders are off", () => {
-    expect(dueReminders("p1", "off", [s("a", today, "06:30", "07:30")], { date: today, time: "19:00" })).toEqual([]);
-  });
 });
 
 describe("end-of-day digest", () => {

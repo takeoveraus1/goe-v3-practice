@@ -10,6 +10,7 @@ import { hashPassword, verifyAgainstDummy, verifyPassword } from "@/lib/auth/pas
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { homePathFor } from "@/lib/auth/session-token";
 import { invalid, type FormState } from "@/lib/form-state";
+import { normalizePhone } from "@/lib/phone";
 
 const email = z
   .string()
@@ -40,12 +41,20 @@ const registerSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters.").max(200),
   role: z.enum(["athlete", "coach"], { message: "Choose athlete or coach." }),
   inviteCode: z.string().optional(),
+  phone: z.string().optional(),
 });
 
 export async function register(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error);
   const { name, password, role } = parsed.data;
+
+  // Players get session reminders by text, so they must give a mobile number.
+  const phone = role === "athlete" ? normalizePhone(parsed.data.phone ?? "") : null;
+  if (role === "athlete" && !phone) {
+    const message = parsed.data.phone?.trim() ? "That doesn't look like a mobile number. Try something like 0412 345 678." : "Enter your mobile number.";
+    return { fieldErrors: { phone: message }, error: "Please fix the highlighted fields." };
+  }
 
   const existing = await db.query.users.findFirst({ columns: { id: true }, where: eq(users.email, parsed.data.email) });
   if (existing) return { fieldErrors: { email: "An account with this email already exists." }, error: "Please fix the highlighted fields." };
@@ -74,7 +83,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
   }
 
   await db.transaction(async (tx) => {
-    await tx.insert(users).values({ id: userId, name, email: parsed.data.email, passwordHash, role, inviteCode });
+    await tx.insert(users).values({ id: userId, name, email: parsed.data.email, passwordHash, role, inviteCode, phone });
     if (role === "athlete") await tx.insert(athleteProfiles).values({ userId, coachId });
   });
 

@@ -8,20 +8,19 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SavedNotice } from "@/components/v3/saved-notice";
-import { CONFIDENCE_LABELS, FEELING_LABELS, REMINDER_MODE_META, SESSION_TYPE_META } from "@/config/schedule";
+import { CONFIDENCE_LABELS, FEELING_LABELS, REMINDER_DELAY_MINUTES, SESSION_TYPE_META } from "@/config/schedule";
 import { V3_VERSION_LABEL } from "@/config/v3";
 import type { Role, SessionType } from "@/db/schema";
 import { addDays, formatDate, formatTimeRange, isIsoDate, startOfWeek, weekDates } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import {
   blockForDate,
-  getReminderPrefs,
+  getMobileNumber,
   getScheduleBlocks,
   getSession,
   getSessionsBetween,
   hoursByCategory,
   previousWeekCount,
-  type ReminderPrefs,
   type ScheduleBlock,
   type WeekSession,
 } from "@/lib/schedule/data";
@@ -30,7 +29,7 @@ import { sessionLengthHours, sessionStatus, suggestedHours, weekFromParam, weekL
 import { viewerTimeZone } from "@/lib/today";
 import { LogForm } from "./log-form";
 import { SessionForm } from "./session-form";
-import { CopyLastWeekButton, DeleteSessionButtons } from "./small-forms";
+import { CopyLastWeekButton, DeleteSessionButtons, MobileNumberForm } from "./small-forms";
 
 /**
  * Page bodies for the weekly schedule, shared by the player's routes
@@ -42,12 +41,6 @@ const TYPE_BAR: Record<SessionType, string> = { workout: "bg-accent", training: 
 
 async function clock() {
   return localNow(await viewerTimeZone());
-}
-
-function reminderSummary(prefs: ReminderPrefs | null): string {
-  if (!prefs || prefs.mode === "off" || (!prefs.emailOn && !prefs.smsOn)) return "Off";
-  const how = prefs.emailOn && prefs.smsOn ? "email + text" : prefs.smsOn ? "text" : "email";
-  return `${REMINDER_MODE_META[prefs.mode].label} · ${how}`;
 }
 
 function sessionName(s: { title: string | null; type: SessionType }) {
@@ -167,11 +160,11 @@ export async function WeekBody({
   const sunday = days[6];
   const isCurrent = monday === startOfWeek(now.date);
 
-  const [sessions, blocks, prevCount, prefs] = await Promise.all([
+  const [sessions, blocks, prevCount, phone] = await Promise.all([
     getSessionsBetween(athleteId, monday, sunday),
     getScheduleBlocks(athleteId),
     canEdit ? previousWeekCount(athleteId, monday) : Promise.resolve(0),
-    canEdit ? getReminderPrefs(athleteId) : Promise.resolve(null),
+    canEdit ? getMobileNumber(athleteId) : Promise.resolve(null),
   ]);
   const weekBlocks = blocks.filter((b) => b.startDate <= sunday && b.endDate >= monday && b.categories.length > 0);
   const [weekHours, ...blockHours] = await Promise.all([
@@ -201,6 +194,18 @@ export async function WeekBody({
         />
       ) : null}
       <SavedNotice saved={saved} />
+      {canEdit && !phone ? (
+        <Card className="mb-4 border-warn/50 p-5">
+          <p className="flex items-center gap-2 font-medium">
+            <BellRing className="size-4 text-warn" aria-hidden />
+            Add your mobile number
+          </p>
+          <p className="mt-1 mb-3 text-sm text-ink-3">
+            Session reminders come by text as well as email, {REMINDER_DELAY_MINUTES} minutes after each session ends.
+          </p>
+          <MobileNumberForm phone={null} compact />
+        </Card>
+      ) : null}
 
       <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-1.5 py-1.5">
         <Link
@@ -320,9 +325,10 @@ export async function WeekBody({
         {canEdit ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link href="/athlete/reminders" className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm text-ink-2 hover:text-ink">
-              <BellRing className="size-4 text-accent" aria-hidden />
-              Reminders: <span className="font-medium text-ink">{reminderSummary(prefs)}</span>
-              <span className="text-accent">Change</span>
+              <BellRing className="size-4 shrink-0 text-accent" aria-hidden />
+              <span>
+                Reminders by email and text, {REMINDER_DELAY_MINUTES} min after each session <span className="text-accent">Details</span>
+              </span>
             </Link>
             {sessions.length > 0 && prevCount > 0 ? <CopyLastWeekButton athleteId={athleteId} weekStart={monday} count={prevCount} /> : null}
           </div>
@@ -431,7 +437,7 @@ export async function SessionBody({ sessionId, athleteId, viewerRole, base }: { 
         <>
           {status === "planned" ? (
             <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-3">
-              This session hasn&apos;t finished yet. You can log it now, or wait for the reminder 15 minutes after it ends.
+              This session hasn&apos;t finished yet. You can log it now – otherwise you&apos;ll get a reminder {REMINDER_DELAY_MINUTES} minutes after it ends.
             </p>
           ) : null}
           <LogForm

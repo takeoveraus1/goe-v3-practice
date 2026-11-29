@@ -12,8 +12,6 @@ export interface OutgoingMessage {
   /** "Log it" button target. */
   linkUrl: string | null;
   linkLabel: string;
-  /** One-tap "stop these reminders" link. */
-  stopUrl: string;
 }
 
 export type SendResult = { ok: true } | { ok: false; error: string; retryable: boolean };

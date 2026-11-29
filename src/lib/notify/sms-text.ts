@@ -47,7 +47,7 @@ export function smsSegments(text: string): number {
   return units <= 70 ? 1 : Math.ceil(units / 67);
 }
 
-/** The text a player receives: the reminder, a link to log it, and a link to stop texts. */
-export function renderSms(message: Pick<OutgoingMessage, "text" | "linkUrl" | "stopUrl">): string {
-  return toGsm7([message.text, message.linkUrl ? `Log it: ${message.linkUrl}` : "", `Stop texts: ${message.stopUrl}`].filter(Boolean).join("\n"));
+/** The text a player receives: the reminder and a link to log it. */
+export function renderSms(message: Pick<OutgoingMessage, "text" | "linkUrl">): string {
+  return toGsm7([message.text, message.linkUrl ? `Log it: ${message.linkUrl}` : ""].filter(Boolean).join("\n"));
 }

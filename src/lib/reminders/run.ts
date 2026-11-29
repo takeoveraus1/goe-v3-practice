@@ -1,10 +1,10 @@
 import "server-only";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { DEFAULT_TIMEZONE } from "@/config/app";
+import { REMINDER_POLICY } from "@/config/schedule";
 import { db } from "@/db";
-import { users, v3Categories, v3NotificationPrefs, v3Notifications, v3Sessions, type NotificationChannelName, type ReminderMode } from "@/db/schema";
+import { users, v3Categories, v3Notifications, v3Sessions, type NotificationChannelName } from "@/db/schema";
 import { appBaseUrl } from "@/lib/app-url";
-import { signValue } from "@/lib/auth/session-token";
 import { addDays, startOfWeek } from "@/lib/dates";
 import { emailChannel } from "@/lib/notify/email";
 import type { NotificationChannel } from "@/lib/notify/channel";
@@ -15,9 +15,9 @@ import { dueReminders } from "./plan";
 
 /**
  * One pass of the reminder job: work out which reminders are due (in each
- * player's own time zone), add them to the outbox once per channel the player
- * has on – email, text or both (the dedupe key makes each go in only once) –
- * then send whatever is waiting.
+ * player's own time zone), add them to the outbox once per channel – every
+ * player gets email and text (see REMINDER_POLICY; the dedupe key makes each go
+ * in only once) – then send whatever is waiting. Players can't opt out.
  *
  * Reminders are due 15 minutes after a session ends, so run this every minute
  * for them to arrive on time. Running it more often never sends anything twice.
@@ -55,17 +55,7 @@ export function channelDedupeKey(key: string, channel: NotificationChannelName):
   return channel === "email" ? key : `${key}:${channel}`;
 }
 
-/** The "stop" link in a reminder. `channel` stops just that channel; without it, all reminders. */
-export function stopPath(athleteId: string, token: string, channel?: NotificationChannelName): string {
-  return `/reminders/stop?a=${encodeURIComponent(athleteId)}&t=${token}${channel ? `&c=${channel}` : ""}`;
-}
-
-/** Signed per player. 64 bits is plenty for an unsubscribe link, and keeps texts short. */
-export async function stopToken(athleteId: string): Promise<string> {
-  return (await signValue(`reminders-stop:${athleteId}`)).slice(0, 16);
-}
-
-export async function runReminders(now: Date = new Date(), channels: Channels = DEFAULT_CHANNELS): Promise<ReminderRunSummary> {
+export async function runReminders(now: Date = new Date(), channels: Channels = DEFAULT_CHANNELS, policy = REMINDER_POLICY): Promise<ReminderRunSummary> {
   const summary: ReminderRunSummary = {
     ranAt: now.toISOString(),
     emailConfigured: channels.email.isConfigured(),
@@ -88,9 +78,8 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
 
   const athleteIds = [...new Set(sessions.map((s) => s.athleteId))];
   if (athleteIds.length) {
-    const [people, prefs, categories] = await Promise.all([
+    const [people, categories] = await Promise.all([
       db.query.users.findMany({ columns: { id: true, name: true, timeZone: true, phone: true }, where: inArray(users.id, athleteIds) }),
-      db.query.v3NotificationPrefs.findMany({ where: inArray(v3NotificationPrefs.athleteId, athleteIds) }),
       (() => {
         const blockIds = [...new Set(sessions.map((s) => s.blockId).filter((id): id is string => Boolean(id)))];
         return blockIds.length ? db.query.v3Categories.findMany({ where: inArray(v3Categories.blockId, blockIds) }) : Promise.resolve([]);
@@ -101,18 +90,13 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
 
     for (const person of people) {
       summary.athletesChecked++;
-      const pref = prefs.find((p) => p.athleteId === person.id);
-      const mode: ReminderMode = pref?.mode ?? "per_session";
-      const wanted: NotificationChannelName[] = [
-        ...(pref?.emailOn ?? true ? (["email"] as const) : []),
-        ...(pref?.smsOn && person.phone ? (["sms"] as const) : []),
-      ];
-      if (wanted.length === 0) continue;
+      // Texts need a mobile number; players without one yet are asked for it in the app.
+      const wanted = policy.channels.filter((c) => c !== "sms" || Boolean(person.phone));
       const mine = sessions.filter((s) => s.athleteId === person.id);
       const nowLocal = localNow(person.timeZone || fallbackZone, now);
       const due = dueReminders(
         person.id,
-        mode,
+        policy.mode,
         mine.map((s) => ({ id: s.id, date: s.date, startTime: s.startTime, endTime: s.endTime, type: s.type, title: s.title, logged: Boolean(s.log) })),
         nowLocal,
       );
@@ -186,7 +170,6 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
         text: n.bodyText,
         linkUrl: n.linkUrl,
         linkLabel: n.kind === "daily_digest" ? "Log today's sessions" : "Log this session",
-        stopUrl: `${base}${stopPath(n.athleteId, await stopToken(n.athleteId), n.channel)}`,
       });
       const attempts = n.attempts + 1;
       if (result.ok) {

@@ -1,4 +1,4 @@
-import type { ReminderMode, SessionType } from "@/db/schema";
+import type { NotificationChannelName, SessionType } from "@/db/schema";
 
 /** The three session types from the coach's brief. */
 export const SESSION_TYPE_META: Record<SessionType, { label: string; tone: "accent" | "good" | "warn" }> = {
@@ -19,10 +19,20 @@ export const CONFIDENCE_LABELS = ["Very low", "Low", "Steady", "High", "Very hig
 /** Reminders go out this many minutes after a session's end time (if it isn't logged by then). */
 export const REMINDER_DELAY_MINUTES = 15;
 
-export const REMINDER_MODE_META: Record<ReminderMode, { label: string; description: string }> = {
-  per_session: { label: "After each session", description: "A reminder 15 minutes after each session ends, if you haven't logged it yet." },
-  daily_digest: { label: "One summary at the end of the day", description: "One reminder at 8pm (or 15 minutes after your last session, if later) listing anything not logged yet." },
-  off: { label: "Off", description: "No reminders." },
+export const REMINDER_MODES = ["per_session", "daily_digest"] as const;
+export type ReminderMode = (typeof REMINDER_MODES)[number];
+
+/**
+ * How every player is reminded. Players can't change or turn this off – it's
+ * one setting for the whole app (later it could depend on the subscription tier).
+ *   mode: "per_session" – one reminder per unlogged session, 15 minutes after it ends
+ *         "daily_digest" – one summary at 8pm (or 15 minutes after the last session)
+ *   channels: every player gets each of these. Texts go to the mobile number on
+ *         their account (required for players).
+ */
+export const REMINDER_POLICY: { mode: ReminderMode; channels: readonly NotificationChannelName[] } = {
+  mode: "per_session",
+  channels: ["email", "sms"],
 };
 
 export const NOTES_PROMPT = "Don't be afraid to add more. It all goes into your end-of-block report.";

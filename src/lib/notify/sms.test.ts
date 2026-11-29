@@ -21,27 +21,25 @@ describe("text message wording", () => {
     expect(smsSegments("–".repeat(71))).toBe(2);
   });
 
-  it("puts the reminder, the log link and the stop link in one plain-alphabet text", () => {
+  it("puts the reminder and the log link in one plain-alphabet text", () => {
     const base = "https://goe-v3-practice.vercel.app";
     const message = {
       linkUrl: `${base}/athlete/week/4b0e3f7a-6a51-4c5d-9a3e-2f1c9b7d8e60`,
-      stopUrl: `${base}/reminders/stop?a=7c9e6679-7425-40de-944b-e07fc1f90ae7&t=0123456789abcdef&c=sms`,
     };
     const typical = renderSms({
       ...message,
       text: "Hey Jordan, hope your workout went well today! Don't forget to log how many hours you spent on Catch & shoot rhythm in this training block, and add anything else worth noting.",
     });
-    expect(typical).toContain("\nLog it: https://goe-v3-practice.vercel.app/athlete/week/");
-    expect(typical).toContain("\nStop texts: https://");
-    expect(smsSegments(typical)).toBe(3);
+    expect(typical).toMatch(/worth noting\.\nLog it: https:\/\/goe-v3-practice\.vercel\.app\/athlete\/week\/[0-9a-f-]+$/);
+    expect(smsSegments(typical)).toBe(2);
 
-    // Two long focus-area names make it a 4-segment text – but never a UCS-2 one.
+    // Two long focus-area names make it a 3-segment text – but never a UCS-2 one.
     const long = renderSms({
       ...message,
       text: "Hey Jordan, hope your game (vs Bulleen Boomers) went well today! Don't forget to log how many hours you spent on Ball security under pressure and Communication – calling every screen in this training block, and add anything else worth noting.",
     });
     expect(long).toContain("Communication - calling every screen");
-    expect(smsSegments(long)).toBe(4);
+    expect(smsSegments(long)).toBe(3);
   });
 });
 
@@ -78,7 +76,6 @@ describe("Twilio channel", () => {
       text: "Hey Jordan",
       linkUrl: "https://example.app/athlete/week/s1",
       linkLabel: "Log this session",
-      stopUrl: "https://example.app/reminders/stop?a=u1&t=x&c=sms",
     });
     expect(result).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -87,12 +84,12 @@ describe("Twilio channel", () => {
     const body = init.body as URLSearchParams;
     expect(body.get("To")).toBe("+61412345678");
     expect(body.get("From")).toBe("+61400000000");
-    expect(body.get("Body")).toBe("Hey Jordan\nLog it: https://example.app/athlete/week/s1\nStop texts: https://example.app/reminders/stop?a=u1&t=x&c=sms");
+    expect(body.get("Body")).toBe("Hey Jordan\nLog it: https://example.app/athlete/week/s1");
   });
 
   it("retries Twilio outages but not a bad or opted-out number", async () => {
     Object.assign(process.env, { TWILIO_ACCOUNT_SID: "AC123", TWILIO_AUTH_TOKEN: "secret", TWILIO_FROM: "GOE" });
-    const message = { to: "+61412345678", toName: "J", subject: "", text: "Hi", linkUrl: null, linkLabel: "", stopUrl: "https://x/stop" };
+    const message = { to: "+61412345678", toName: "J", subject: "", text: "Hi", linkUrl: null, linkLabel: "" };
     vi.stubGlobal("fetch", vi.fn(async () => new Response("busy", { status: 503 })));
     expect(await (await channel()).send(message)).toMatchObject({ ok: false, retryable: true });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: 21211, message: "Invalid 'To' Phone Number" }), { status: 400 })));

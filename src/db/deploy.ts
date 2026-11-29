@@ -12,7 +12,7 @@ import { databaseConfig } from "./config";
 import { db } from "./index";
 import { isDatabaseEmpty, seedDemoData } from "./demo-data";
 import { topUpDemoRoadmaps } from "./demo-plans";
-import { seedDemoSchedules } from "./demo-schedule";
+import { seedDemoSchedules, topUpDemoPhones } from "./demo-schedule";
 
 async function main() {
   const config = databaseConfig();
@@ -44,6 +44,8 @@ async function main() {
       // Demo athletes loaded before the weekly schedule existed get a demo week (only if they have no sessions).
       const scheduled = await seedDemoSchedules(todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE));
       if (scheduled) console.log(`✓ Added a demo weekly schedule for ${scheduled} demo athlete(s).`);
+      const phones = await topUpDemoPhones();
+      if (phones) console.log(`✓ Added a demo mobile number for ${phones} demo athlete(s).`);
     }
   }
 }

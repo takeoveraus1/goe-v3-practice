@@ -1,0 +1,1 @@
+DROP TABLE `v3_notification_prefs`;

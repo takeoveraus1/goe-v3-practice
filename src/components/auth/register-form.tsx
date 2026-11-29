@@ -57,6 +57,11 @@ export function RegisterForm({ defaultInviteCode }: { defaultInviteCode: string 
         <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} />
       </Field>
       {role === "athlete" ? (
+        <Field label="Mobile number" htmlFor="phone" error={errors.phone} hint="Session reminders are texted to this number.">
+          <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0412 345 678" required />
+        </Field>
+      ) : null}
+      {role === "athlete" ? (
         <Field
           label="Coach invite code (optional)"
           htmlFor="inviteCode"

@@ -13,7 +13,7 @@ import { DEMO_INVITE_CODE, DEMO_PASSWORD } from "../config/demo";
 import { hashPassword } from "../lib/auth/password";
 import { db } from "./index";
 import { seedDemoPlans, wipePlans } from "./demo-plans";
-import { seedDemoSchedules } from "./demo-schedule";
+import { seedDemoSchedules, topUpDemoPhones } from "./demo-schedule";
 import { athleteProfiles, users } from "./schema";
 
 /** Deletes every row in every table. */
@@ -48,4 +48,5 @@ export async function seedDemoData(today: string): Promise<void> {
 
   await seedDemoPlans(today);
   await seedDemoSchedules(today);
+  await topUpDemoPhones();
 }

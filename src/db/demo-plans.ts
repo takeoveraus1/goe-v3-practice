@@ -19,7 +19,6 @@ import {
   v3Goals,
   v3GoalSteps,
   v3Milestones,
-  v3NotificationPrefs,
   v3Notifications,
   v3Profiles,
   v3SessionHours,
@@ -60,7 +59,6 @@ export async function topUpDemoRoadmaps(today: string): Promise<number> {
 /** Deletes every plan row. */
 export async function wipePlans() {
   await db.delete(v3Notifications);
-  await db.delete(v3NotificationPrefs);
   await db.delete(v3SessionHours);
   await db.delete(v3SessionLogs);
   await db.delete(v3Sessions);

@@ -99,49 +99,38 @@ test("an empty week can be filled by copying last week", async ({ page }) => {
   await expect(page.getByText("Nothing planned for this week yet.")).toHaveCount(0);
 });
 
-test("a player chooses when and how they're reminded – email, text or both", async ({ page }) => {
+test("every player is reminded by email and text – there's nothing to turn off", async ({ page }) => {
   await login(page, "jordan@goe.test");
-  await page.getByRole("link", { name: /Reminders: After each session · email/ }).click();
+  await page.getByRole("link", { name: /Reminders by email and text, 15 min after each session/ }).click();
   await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
   await expect(page.getByText("15 minutes after it ends", { exact: false })).toBeVisible();
-  await expect(page.getByRole("radio", { name: /After each session/ })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /Email/ })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /Text message/ })).not.toBeChecked();
-  await expect(page.getByText("This is a demo account, so nothing is actually sent to it.")).toBeVisible();
-
-  // Texts need a mobile number.
-  await page.getByRole("checkbox", { name: /Text message/ }).check({ force: true });
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Add your mobile number to get texts.")).toBeVisible();
-  await page.getByLabel("Mobile number").fill("0491 570 156");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Reminder settings saved.")).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("checkbox", { name: /Text message/ })).toBeChecked();
+  await expect(page.getByText("jordan@goe.test")).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toHaveValue("+61 491 570 156");
+  // No way to opt out or pick a channel.
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByText("Off", { exact: true })).toHaveCount(0);
 
-  // At least one way to be reminded, unless reminders are off.
-  await page.getByRole("checkbox", { name: /Email/ }).uncheck({ force: true });
-  await page.getByRole("checkbox", { name: /Text message/ }).uncheck({ force: true });
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Choose email, text or both", { exact: false })).toBeVisible();
-
-  // End-of-day summary by text only.
-  await page.getByRole("checkbox", { name: /Text message/ }).check({ force: true });
-  await page.getByText("One summary at the end of the day").click();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Reminder settings saved.")).toBeVisible();
-  await page.getByRole("link", { name: "Back to this week" }).click();
-  await expect(page.getByRole("link", { name: /Reminders: One summary at the end of the day · text/ })).toBeVisible();
-
-  // Back to the defaults for the other tests.
-  await page.goto("/athlete/reminders");
-  await page.getByRole("radio", { name: /After each session/ }).check({ force: true });
-  await page.getByRole("checkbox", { name: /Email/ }).check({ force: true });
-  await page.getByRole("checkbox", { name: /Text message/ }).uncheck({ force: true });
+  // The number can be corrected, but not removed.
   await page.getByLabel("Mobile number").fill("");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Reminder settings saved.")).toBeVisible();
+  await expect(page.getByText("Enter your mobile number.")).toBeVisible();
+  await page.getByLabel("Mobile number").fill("12345");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("That doesn't look like a mobile number.", { exact: false })).toBeVisible();
+  await page.getByLabel("Mobile number").fill("0491 570 158");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Mobile number saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Mobile number")).toHaveValue("+61 491 570 158");
+});
+
+test("a player without a mobile number is asked for one on their week", async ({ page }) => {
+  await login(page, "tom@goe.test");
+  await expect(page.getByText("Add your mobile number")).toBeVisible();
+  await page.getByLabel("Mobile number").fill("0491 570 159");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Add your mobile number")).toHaveCount(0);
 });
 
 test("the reminder job needs its secret, and never emails demo accounts", async ({ request }) => {
@@ -160,13 +149,6 @@ test("the reminder job needs its secret, and never emails demo accounts", async 
   // Running it again queues nothing new – each reminder goes out once.
   const again = await (await request.get("/api/cron/reminders?key=e2e-cron-secret")).json();
   expect(again.queued).toBe(0);
-});
-
-test("the stop link in a text asks before it changes anything", async ({ page }) => {
-  await page.goto("/reminders/stop?a=someone&t=not-a-real-token&c=sms");
-  await expect(page.getByRole("heading", { name: "Stop reminder texts?" })).toBeVisible();
-  await page.getByRole("button", { name: "Stop reminder texts" }).click();
-  await expect(page.getByText("This link isn't valid any more.", { exact: false })).toBeVisible();
 });
 
 test("a coach sees a player's schedule and logs, read-only", async ({ page }) => {

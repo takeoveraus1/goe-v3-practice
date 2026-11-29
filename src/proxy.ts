@@ -9,12 +9,8 @@ import { homePathFor, readSessionToken, SESSION_COOKIE } from "@/lib/auth/sessio
  * 2. Optimistic route protection from the signed session cookie (no database).
  *    Pages and server actions re-check the session against the database.
  */
-/**
- * Reachable without the access code: the code page itself, and the "stop these
- * reminders" link in emails (signed per player). /api/cron/* has its own secret
- * and is left out of the matcher below.
- */
-const OPEN_PATHS = new Set(["/access", "/reminders/stop"]);
+/** Reachable without the access code. (/api/cron/* has its own secret and is left out of the matcher below.) */
+const OPEN_PATHS = new Set(["/access"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

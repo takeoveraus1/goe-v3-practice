@@ -8,7 +8,7 @@ import type { SessionType } from "./schema";
 import { addDays, startOfWeek } from "../lib/dates";
 import { roundToQuarter } from "../lib/schedule/time";
 import { db } from "./index";
-import { users, v3Blocks, v3NotificationPrefs, v3SessionHours, v3SessionLogs, v3Sessions } from "./schema";
+import { users, v3Blocks, v3SessionHours, v3SessionLogs, v3Sessions } from "./schema";
 
 interface Template {
   /** 0 = Monday … 6 = Sunday */
@@ -24,9 +24,17 @@ interface Template {
   skippedLastWeek?: string;
 }
 
-const SCHEDULES: Record<string, { mode: "per_session" | "daily_digest"; week: Template[] }> = {
+/**
+ * Demo mobile numbers, from the range Australia's ACMA sets aside for fiction.
+ * Demo accounts are never texted anyway (see isDemoAddress).
+ */
+const DEMO_PHONES: Record<string, string> = {
+  "jordan@goe.test": "+61491570156",
+  "mia@goe.test": "+61491570157",
+};
+
+const SCHEDULES: Record<string, { week: Template[] }> = {
   "jordan@goe.test": {
-    mode: "per_session",
     week: [
       { day: 0, start: "06:30", end: "07:30", type: "workout", title: "Lower body + conditioning", focus: [3], journal: { feeling: 3, confidence: 4 } },
       {
@@ -66,7 +74,6 @@ const SCHEDULES: Record<string, { mode: "per_session" | "daily_digest"; week: Te
     ],
   },
   "mia@goe.test": {
-    mode: "daily_digest",
     week: [
       { day: 0, start: "16:00", end: "16:45", type: "workout", title: "Physio program", focus: [0], journal: { feeling: 4, confidence: 3 } },
       {
@@ -127,7 +134,7 @@ export async function seedDemoSchedules(today: string): Promise<number> {
   for (const person of demo) {
     const existing = await db.query.v3Sessions.findFirst({ columns: { id: true }, where: eq(v3Sessions.athleteId, person.id) });
     if (existing) continue;
-    const { mode, week } = SCHEDULES[person.email];
+    const { week } = SCHEDULES[person.email];
     const blocks = await db.query.v3Blocks.findMany({
       where: eq(v3Blocks.athleteId, person.id),
       orderBy: [asc(v3Blocks.startDate)],
@@ -185,8 +192,19 @@ export async function seedDemoSchedules(today: string): Promise<number> {
       }
     }
 
-    await db.insert(v3NotificationPrefs).values({ athleteId: person.id, mode, updatedAt: Date.now() }).onConflictDoNothing();
     seeded++;
   }
   return seeded;
+}
+
+/** Gives demo athletes their demo mobile number if they don't have one. Never touches anyone else. */
+export async function topUpDemoPhones(): Promise<number> {
+  let updated = 0;
+  for (const [email, phone] of Object.entries(DEMO_PHONES)) {
+    const user = await db.query.users.findFirst({ columns: { id: true, phone: true }, where: eq(users.email, email) });
+    if (!user || user.phone) continue;
+    await db.update(users).set({ phone }).where(eq(users.id, user.id));
+    updated++;
+  }
+  return updated;
 }

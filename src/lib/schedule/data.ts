@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { v3Blocks, v3NotificationPrefs, v3SessionHours, v3Sessions, type ReminderMode, type V3Session, type V3SessionLog } from "@/db/schema";
+import { users, v3Blocks, v3SessionHours, v3Sessions, type V3Session, type V3SessionLog } from "@/db/schema";
 import { addDays } from "@/lib/dates";
 
 /** What the weekly schedule shows, read for one player. */
@@ -76,16 +76,10 @@ export async function hoursByCategory(athleteId: string, from: string, to: strin
   return totals;
 }
 
-export interface ReminderPrefs {
-  mode: ReminderMode;
-  emailOn: boolean;
-  smsOn: boolean;
-}
-
-/** A player's reminder settings. No row yet = the defaults: after each session, by email. */
-export async function getReminderPrefs(athleteId: string): Promise<ReminderPrefs> {
-  const prefs = await db.query.v3NotificationPrefs.findFirst({ where: eq(v3NotificationPrefs.athleteId, athleteId) });
-  return { mode: prefs?.mode ?? "per_session", emailOn: prefs?.emailOn ?? true, smsOn: prefs?.smsOn ?? false };
+/** The mobile number reminder texts go to (null until the player adds one). */
+export async function getMobileNumber(athleteId: string): Promise<string | null> {
+  const row = await db.query.users.findFirst({ columns: { phone: true }, where: eq(users.id, athleteId) });
+  return row?.phone ?? null;
 }
 
 /** Whether the previous week has sessions that could be copied into this one. */

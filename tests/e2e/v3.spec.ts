@@ -33,6 +33,10 @@ test("a new athlete signs up and joins their coach with the invite code", async 
   await page.getByLabel("Full name").fill("Riley Park");
   await page.getByLabel("Email").fill(`riley-${Date.now()}@goe.test`);
   await page.getByLabel("Password").fill("a-good-password");
+  // Players need a mobile number: session reminders are texted to it.
+  await page.getByRole("button", { name: /Create account/ }).click();
+  await expect(page.getByText("Enter your mobile number.")).toBeVisible();
+  await page.getByLabel("Mobile number").fill("0491 570 110");
   await page.getByRole("button", { name: /Create account/ }).click();
   await expect(page).toHaveURL(/\/athlete$/);
   await expect(page.getByRole("heading", { name: "Hey Riley" })).toBeVisible();
