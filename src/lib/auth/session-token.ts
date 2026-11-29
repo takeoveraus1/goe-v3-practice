@@ -67,7 +67,7 @@ export async function readSessionToken(token: string | undefined): Promise<Sessi
   }
 }
 
-/** Where each role lands after logging in. Players start on their week. */
+/** Where each role lands after logging in. */
 export function homePathFor(role: Role): string {
-  return role === "coach" ? "/coach" : "/athlete/week";
+  return role === "coach" ? "/coach" : "/athlete";
 }

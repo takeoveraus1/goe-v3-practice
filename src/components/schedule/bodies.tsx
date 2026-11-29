@@ -194,18 +194,7 @@ export async function WeekBody({
         />
       ) : null}
       <SavedNotice saved={saved} />
-      {canEdit && !phone ? (
-        <Card className="mb-4 border-warn/50 p-5">
-          <p className="flex items-center gap-2 font-medium">
-            <BellRing className="size-4 text-warn" aria-hidden />
-            Add your mobile number
-          </p>
-          <p className="mt-1 mb-3 text-sm text-ink-3">
-            Session reminders come by text as well as email, {REMINDER_DELAY_MINUTES} minutes after each session ends.
-          </p>
-          <MobileNumberForm phone={null} compact />
-        </Card>
-      ) : null}
+      {canEdit && !phone ? <MobileNumberPrompt /> : null}
 
       <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-1.5 py-1.5">
         <Link
@@ -335,6 +324,22 @@ export async function WeekBody({
         ) : null}
       </div>
     </>
+  );
+}
+
+/** Shown to a player who hasn't added a mobile number yet – reminders are texted as well as emailed. */
+export function MobileNumberPrompt() {
+  return (
+    <Card className="mb-4 border-warn/50 p-5">
+      <p className="flex items-center gap-2 font-medium">
+        <BellRing className="size-4 text-warn" aria-hidden />
+        Add your mobile number
+      </p>
+      <p className="mt-1 mb-3 text-sm text-ink-3">
+        Session reminders come by text as well as email, {REMINDER_DELAY_MINUTES} minutes after each session ends.
+      </p>
+      <MobileNumberForm phone={null} compact />
+    </Card>
   );
 }
 

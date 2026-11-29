@@ -9,7 +9,6 @@ import { users } from "@/db/schema";
 import { requireAthlete } from "@/lib/auth/dal";
 
 const NAV: NavItem[] = [
-  { href: "/athlete/week", label: "This week", icon: <CalendarDays aria-hidden />, alsoMatches: ["/athlete/reminders"] },
   {
     href: "/athlete",
     label: "Dashboard",
@@ -17,6 +16,7 @@ const NAV: NavItem[] = [
     exact: true,
     alsoMatches: ["/athlete/profile", "/athlete/goals", "/athlete/roadmap", "/athlete/blocks"],
   },
+  { href: "/athlete/week", label: "This week", icon: <CalendarDays aria-hidden />, alsoMatches: ["/athlete/reminders"] },
   { href: "/athlete/check-ins", label: "Check-ins", icon: <NotebookPen aria-hidden /> },
 ];
 
@@ -24,7 +24,7 @@ export default async function V3AthleteLayout({ children }: LayoutProps<"/athlet
   const user = await requireAthlete();
   const row = await db.query.users.findFirst({ columns: { timeZone: true }, where: eq(users.id, user.id) });
   return (
-    <V3Shell user={user} nav={NAV} homeHref="/athlete/week">
+    <V3Shell user={user} nav={NAV} homeHref="/athlete">
       <SaveTimeZone saved={row?.timeZone ?? null} save={reportTimeZone} />
       {children}
     </V3Shell>

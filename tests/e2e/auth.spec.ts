@@ -18,12 +18,14 @@ test("a wrong password shows an error", async ({ page }) => {
   await expect(page.getByLabel("Email")).toHaveValue("jordan@goe.test");
 });
 
-test("players land on their week, coaches on their dashboard, and neither can cross over", async ({ page }) => {
+test("athletes and coaches land on their own dashboards and can't cross over", async ({ page }) => {
   await login(page, "jordan@goe.test");
-  await expect(page).toHaveURL(/\/athlete\/week$/);
-  await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
+  await expect(page).toHaveURL(/\/athlete$/);
+  await expect(page.getByRole("heading", { name: "Hey Jordan" })).toBeVisible();
+  // Menu order: Dashboard, then This week, then Check-ins.
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "This week", "Check-ins"]);
   await page.goto("/coach");
-  await expect(page).toHaveURL(/\/athlete\/week$/);
+  await expect(page).toHaveURL(/\/athlete$/);
 
   await page.getByRole("button", { name: "Log out" }).first().click();
   await expect(page).toHaveURL(/\/login$/);

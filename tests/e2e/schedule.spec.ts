@@ -21,6 +21,7 @@ function mondayOf(iso: string): string {
 
 test("a player adds a session, logs hours and a journal, then edits and deletes it @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await page.getByRole("link", { name: "This week" }).first().click();
   await expect(page).toHaveURL(/\/athlete\/week$/);
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   // Monday to Sunday, with the hours table for the current block.
@@ -101,6 +102,7 @@ test("an empty week can be filled by copying last week", async ({ page }) => {
 
 test("every player is reminded by email and text – there's nothing to turn off", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await page.goto("/athlete/week");
   await page.getByRole("link", { name: /Reminders by email and text, 15 min after each session/ }).click();
   await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
   await expect(page.getByText("15 minutes after it ends", { exact: false })).toBeVisible();
@@ -125,11 +127,16 @@ test("every player is reminded by email and text – there's nothing to turn off
   await expect(page.getByLabel("Mobile number")).toHaveValue("+61 491 570 158");
 });
 
-test("a player without a mobile number is asked for one on their week", async ({ page }) => {
+test("a player without a mobile number is asked for one on their dashboard and week", async ({ page }) => {
   await login(page, "tom@goe.test");
+  await expect(page).toHaveURL(/\/athlete$/);
+  await expect(page.getByText("Add your mobile number")).toBeVisible();
+  await page.goto("/athlete/week");
   await expect(page.getByText("Add your mobile number")).toBeVisible();
   await page.getByLabel("Mobile number").fill("0491 570 159");
   await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Add your mobile number")).toHaveCount(0);
+  await page.goto("/athlete");
   await expect(page.getByText("Add your mobile number")).toHaveCount(0);
 });
 
