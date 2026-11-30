@@ -102,7 +102,7 @@ function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 
   );
 }
 
-function HoursCard({ block, week, total }: { block: ScheduleBlock; week: Map<string, number>; total: Map<string, number> }) {
+function HoursCard({ block, week, total, reportHref }: { block: ScheduleBlock; week: Map<string, number>; total: Map<string, number>; reportHref: string }) {
   const sum = (m: Map<string, number>) => block.categories.reduce((n, c) => n + (m.get(c.id) ?? 0), 0);
   const show = (n: number) => (n > 0 ? formatHours(n) : "–");
   return (
@@ -134,6 +134,10 @@ function HoursCard({ block, week, total }: { block: ScheduleBlock; week: Map<str
             </tr>
           </tfoot>
         </table>
+        <Link href={reportHref} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
+          Full end-of-block report
+          <ChevronRight className="size-4" aria-hidden />
+        </Link>
       </div>
     </Card>
   );
@@ -296,7 +300,9 @@ export async function WeekBody({
 
       <div className="space-y-4">
         {weekBlocks.length ? (
-          weekBlocks.map((b, i) => <HoursCard key={b.id} block={b} week={weekHours} total={blockHours[i]} />)
+          weekBlocks.map((b, i) => (
+            <HoursCard key={b.id} block={b} week={weekHours} total={blockHours[i]} reportHref={`${base.replace(/\/week$/, "")}/blocks/${b.id}/report`} />
+          ))
         ) : (
           <Card className="p-5 text-sm text-ink-3">
             Hours add up against the focus areas in a training block, and this week isn&apos;t inside one.

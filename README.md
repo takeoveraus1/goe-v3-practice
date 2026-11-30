@@ -18,6 +18,8 @@ Players also plan their **week** (the first screen after logging in):
 - **Logging a session**: did it happen, **hours on each focus area** (taken from the current training block, not a fixed list), how it went, how they felt, confidence, and a free-text note. Hours add up per focus area for the week and for the block.
 - **Reminders**: if a session isn't logged **15 minutes after it ends**, the player gets a reminder by **email and text**, in their own time zone. Players can't turn reminders off or choose how they get them: it's one app-wide setting (`REMINDER_POLICY` in `src/config/schedule.ts`), which can also switch everyone to one end-of-day summary. Players give a mobile number when they sign up; anyone without one is asked for it on their week. See "Session reminders" below for switching sending on.
 
+**End-of-block report**: for any current or finished block, on screen and as a **PDF download** (player and their coach only). Three parts: (1) each focus area's weekly trend, overall direction and hours worked; (2) goals and action-step progress, including steps ticked off during the block; (3) reflections: weekly check-in journals, coach feedback, session notes, and how feeling and confidence went. Linked from the Training Block card, past blocks, and the hours table on This week. No AI is involved, so it costs nothing to run.
+
 Coaches share an invite code. Athletes enter it when they sign up, or later on their plan page. The coach then sees every athlete's block, context and latest trends, the review points coming up, and the check-ins waiting for feedback. Coaches can edit any part of an athlete's plan except the check-ins.
 
 ## Keep it private (access code)

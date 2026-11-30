@@ -1,4 +1,4 @@
-import { Check, CircleDashed, Flag, NotebookPen, Pencil, Plus } from "lucide-react";
+import { Check, CircleDashed, FileText, Flag, NotebookPen, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -233,6 +233,12 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
             </span>
           </p>
         </div>
+        {block.progress.phase !== "upcoming" ? (
+          <Link href={`${base}/blocks/${block.id}/report`} className="-mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
+            <FileText className="size-4" aria-hidden />
+            {isCurrent ? "End-of-block report (so far)" : "End-of-block report"}
+          </Link>
+        ) : null}
 
         {block.categories.length > 0 ? (
           <div className="space-y-3">
@@ -320,6 +326,11 @@ function OtherBlocks({ blocks, base }: { blocks: V3BlockView[]; base: string }) 
               <span className="text-xs text-ink-3 tabular">
                 {formatDate(b.startDate)} – {formatDate(b.endDate)}
               </span>
+              {b.progress.phase !== "upcoming" ? (
+                <Link href={`${base}/blocks/${b.id}/report`} className="text-xs font-medium text-practice hover:underline" aria-label={`End-of-block report: ${b.name}`}>
+                  Report
+                </Link>
+              ) : null}
             </li>
           );
         })}
