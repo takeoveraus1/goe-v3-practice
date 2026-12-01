@@ -34,6 +34,10 @@ test("a new athlete signs up and joins their coach with the invite code", async 
   await page.getByLabel("Password").fill("a-good-password");
   // Players need a mobile number: session reminders are texted to it.
   await page.getByRole("button", { name: /Create account/ }).click();
+  await expect(page.getByText("Choose a plan.")).toBeVisible();
+  // Self-directed includes reminders, so it needs a mobile number.
+  await page.getByRole("radio", { name: /^Tier 1 Self-directed/ }).check({ force: true });
+  await page.getByRole("button", { name: /Create account/ }).click();
   await expect(page.getByText("Enter your mobile number.")).toBeVisible();
   await page.getByLabel("Mobile number").fill("0491 570 110");
   await page.getByRole("button", { name: /Create account/ }).click();
@@ -134,7 +138,8 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   await expect(page.getByText("Training block saved.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Off-season strength" })).toBeVisible();
   await expect(page.getByText("Next review:", { exact: false })).toContainText("Mid-block review");
-  await expect(page.getByText("Week 1 check-in is open", { exact: false })).toBeVisible();
+  // Tom is on the free profile: no weekly check-ins.
+  await expect(page.getByText("Weekly check-ins are part of the Self-directed and GOE Directed plans.", { exact: false })).toBeVisible();
   for (const name of names) await expect(page.getByRole("rowheader", { name })).toBeVisible();
 
   // 3. Player Roadmap: team, role and year, plus a milestone.

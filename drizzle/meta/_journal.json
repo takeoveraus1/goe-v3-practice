@@ -36,6 +36,13 @@
       "when": 1795923850100,
       "tag": "0004_mandatory_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796087074177,
+      "tag": "0005_service_tiers",
+      "breakpoints": true
     }
   ]
 }

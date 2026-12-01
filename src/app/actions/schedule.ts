@@ -16,6 +16,7 @@ import { addDays, isIsoDate, startOfWeek } from "@/lib/dates";
 import { invalid, type FormState } from "@/lib/form-state";
 import { blockForDate, getScheduleBlocks, type ScheduleBlock } from "@/lib/schedule/data";
 import { roundToQuarter } from "@/lib/schedule/time";
+import { featureBlocked } from "@/lib/tiers";
 import { optionalText, time } from "@/lib/validation";
 
 const NOT_ALLOWED: FormState = { error: "You can't change this schedule." };
@@ -68,6 +69,8 @@ export async function addSession(_prev: FormState, formData: FormData): Promise<
   const { athleteId, date, ...session } = parsed.data;
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
+  const blocked = await featureBlocked(user, athleteId, "schedule");
+  if (blocked) return { error: blocked };
 
   const blocks = await getScheduleBlocks(athleteId);
   const requested = formData.getAll("plannedCategoryIds").map(String);
@@ -92,6 +95,8 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
   if (!existing || existing.athleteId !== parsed.data.athleteId) return { error: "That session no longer exists." };
   const user = await authorizeAthleteAccess(existing.athleteId);
   if (!user) return NOT_ALLOWED;
+  const blocked = await featureBlocked(user, existing.athleteId, "schedule");
+  if (blocked) return { error: blocked };
 
   const { athleteId, date, ...session } = parsed.data;
   const blocks = await getScheduleBlocks(athleteId);
@@ -111,7 +116,7 @@ export async function deleteSession(formData: FormData): Promise<void> {
   const existing = await db.query.v3Sessions.findFirst({ where: eq(v3Sessions.id, sessionId) });
   if (!existing) redirect("/athlete/week");
   const user = await authorizeAthleteAccess(existing.athleteId);
-  if (!user) redirect("/athlete/week");
+  if (!user || (await featureBlocked(user, existing.athleteId, "schedule"))) redirect("/athlete/week");
   if (scope === "following" && existing.seriesId) {
     await db
       .delete(v3Sessions)
@@ -128,7 +133,7 @@ export async function copyLastWeek(formData: FormData): Promise<void> {
   const athleteId = String(formData.get("athleteId") ?? "");
   const weekStart = String(formData.get("weekStart") ?? "");
   const user = await authorizeAthleteAccess(athleteId);
-  if (!user || !isIsoDate(weekStart)) redirect("/athlete/week");
+  if (!user || !isIsoDate(weekStart) || (await featureBlocked(user, athleteId, "schedule"))) redirect("/athlete/week");
   const monday = startOfWeek(weekStart);
   const [previous, current, blocks] = await Promise.all([
     db.query.v3Sessions.findMany({
@@ -188,6 +193,8 @@ export async function logSession(_prev: FormState, formData: FormData): Promise<
   if (!session) return { error: "That session no longer exists." };
   const user = await authorizeAthleteAccess(session.athleteId);
   if (!user) return NOT_ALLOWED;
+  const blocked = await featureBlocked(user, session.athleteId, "schedule");
+  if (blocked) return { error: blocked };
 
   const completed = parsed.data.completed === "yes";
   const block = blockForDate(await getScheduleBlocks(session.athleteId), session.date);

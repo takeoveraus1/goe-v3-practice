@@ -13,8 +13,14 @@ import { cn } from "@/lib/cn";
 import { addDays, formatDate, relativeDay } from "@/lib/dates";
 import { today as getToday } from "@/lib/today";
 import { getV3Roster, type V3Plan } from "@/lib/v3/data";
+import { eq } from "drizzle-orm";
+import { TIER_META, hasFeature, type Tier } from "@/config/tiers";
+import { db } from "@/db";
+import { athleteProfiles } from "@/db/schema";
 
 export const metadata: Metadata = { title: "Athletes" };
+
+const TIER_TONE: Record<Tier, "neutral" | "accent" | "warn"> = { free: "neutral", self_directed: "accent", goe_directed: "warn" };
 
 const day = (iso: string) => formatDate(iso, { weekday: "short", day: "numeric", month: "short" });
 const REVIEW_WINDOW_DAYS = 21;
@@ -34,7 +40,11 @@ function checkInLabel(plan: V3Plan, today: string): { text: string; warn: boolea
 export default async function V3CoachHome() {
   const coach = await requireCoach();
   const today = await getToday();
-  const roster = await getV3Roster(coach.id, today);
+  const [roster, profiles] = await Promise.all([
+    getV3Roster(coach.id, today),
+    db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true }, where: eq(athleteProfiles.coachId, coach.id) }),
+  ]);
+  const tierOf = new Map(profiles.map((p) => [p.userId, p.tier]));
 
   const windowEnd = addDays(today, REVIEW_WINDOW_DAYS);
   const feedbackSince = addDays(today, -FEEDBACK_WINDOW_DAYS);
@@ -148,7 +158,8 @@ export default async function V3CoachHome() {
             const block = plan.currentBlock ?? plan.nextBlock;
             const primary = v3ArchetypeName(plan.profile?.primaryArchetype);
             const secondary = v3ArchetypeName(plan.profile?.secondaryArchetype);
-            const status = checkInLabel(plan, today);
+            const tier = tierOf.get(plan.athlete.id) ?? "free";
+            const status = hasFeature(tier, "check_ins") ? checkInLabel(plan, today) : { text: "No weekly check-ins on this plan", warn: false };
             const steps = Object.values(plan.goals).flatMap((g) => g?.steps ?? []);
             const stepsDone = steps.filter((s) => s.doneAt).length;
             const aim = [plan.profile?.aimRole, plan.profile?.aimTeam].filter(Boolean).join(", ");
@@ -163,6 +174,9 @@ export default async function V3CoachHome() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{plan.athlete.name}</p>
                       <p className="truncate text-xs text-ink-3">{primary ? `${primary}${secondary ? ` / ${secondary}` : ""}` : "Archetype not set"}</p>
+                      <Badge tone={TIER_TONE[tier]} className="mt-1.5">
+                        {TIER_META[tier].name}
+                      </Badge>
                     </div>
                     {plan.currentBlock ? (
                       <p className="text-right text-lg font-semibold leading-none tabular">

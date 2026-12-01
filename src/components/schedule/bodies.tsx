@@ -26,6 +26,7 @@ import {
 } from "@/lib/schedule/data";
 import { formatHours, localNow } from "@/lib/schedule/time";
 import { sessionLengthHours, sessionStatus, suggestedHours, weekFromParam, weekLabel, type SessionStatus } from "@/lib/schedule/week";
+import { viewerFeatures } from "@/lib/tiers";
 import { viewerTimeZone } from "@/lib/today";
 import { LogForm } from "./log-form";
 import { SessionForm } from "./session-form";
@@ -102,7 +103,7 @@ function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 
   );
 }
 
-function HoursCard({ block, week, total, reportHref }: { block: ScheduleBlock; week: Map<string, number>; total: Map<string, number>; reportHref: string }) {
+function HoursCard({ block, week, total, reportHref }: { block: ScheduleBlock; week: Map<string, number>; total: Map<string, number>; reportHref: string | null }) {
   const sum = (m: Map<string, number>) => block.categories.reduce((n, c) => n + (m.get(c.id) ?? 0), 0);
   const show = (n: number) => (n > 0 ? formatHours(n) : "–");
   return (
@@ -134,10 +135,12 @@ function HoursCard({ block, week, total, reportHref }: { block: ScheduleBlock; w
             </tr>
           </tfoot>
         </table>
-        <Link href={reportHref} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
-          Full end-of-block report
-          <ChevronRight className="size-4" aria-hidden />
-        </Link>
+        {reportHref ? (
+          <Link href={reportHref} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
+            Full end-of-block report
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        ) : null}
       </div>
     </Card>
   );
@@ -164,12 +167,14 @@ export async function WeekBody({
   const sunday = days[6];
   const isCurrent = monday === startOfWeek(now.date);
 
-  const [sessions, blocks, prevCount, phone] = await Promise.all([
+  const [sessions, blocks, prevCount, phone, features] = await Promise.all([
     getSessionsBetween(athleteId, monday, sunday),
     getScheduleBlocks(athleteId),
     canEdit ? previousWeekCount(athleteId, monday) : Promise.resolve(0),
     canEdit ? getMobileNumber(athleteId) : Promise.resolve(null),
+    viewerFeatures({ role: viewerRole }, athleteId),
   ]);
+  const reminders = canEdit && features.has("reminders");
   const weekBlocks = blocks.filter((b) => b.startDate <= sunday && b.endDate >= monday && b.categories.length > 0);
   const [weekHours, ...blockHours] = await Promise.all([
     hoursByCategory(athleteId, monday, sunday),
@@ -198,7 +203,7 @@ export async function WeekBody({
         />
       ) : null}
       <SavedNotice saved={saved} />
-      {canEdit && !phone ? <MobileNumberPrompt /> : null}
+      {reminders && !phone ? <MobileNumberPrompt /> : null}
 
       <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-1.5 py-1.5">
         <Link
@@ -301,7 +306,13 @@ export async function WeekBody({
       <div className="space-y-4">
         {weekBlocks.length ? (
           weekBlocks.map((b, i) => (
-            <HoursCard key={b.id} block={b} week={weekHours} total={blockHours[i]} reportHref={`${base.replace(/\/week$/, "")}/blocks/${b.id}/report`} />
+            <HoursCard
+              key={b.id}
+              block={b}
+              week={weekHours}
+              total={blockHours[i]}
+              reportHref={features.has("reports") ? `${base.replace(/\/week$/, "")}/blocks/${b.id}/report` : null}
+            />
           ))
         ) : (
           <Card className="p-5 text-sm text-ink-3">
@@ -319,12 +330,16 @@ export async function WeekBody({
 
         {canEdit ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href="/athlete/reminders" className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm text-ink-2 hover:text-ink">
-              <BellRing className="size-4 shrink-0 text-accent" aria-hidden />
-              <span>
-                Reminders by email and text, {REMINDER_DELAY_MINUTES} min after each session <span className="text-accent">Details</span>
-              </span>
-            </Link>
+            {reminders ? (
+              <Link href="/athlete/reminders" className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm text-ink-2 hover:text-ink">
+                <BellRing className="size-4 shrink-0 text-accent" aria-hidden />
+                <span>
+                  Reminders by email and text, {REMINDER_DELAY_MINUTES} min after each session <span className="text-accent">Details</span>
+                </span>
+              </Link>
+            ) : (
+              <span />
+            )}
             {sessions.length > 0 && prevCount > 0 ? <CopyLastWeekButton athleteId={athleteId} weekStart={monday} count={prevCount} /> : null}
           </div>
         ) : null}

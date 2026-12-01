@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
+import { ChangePlanForm } from "@/components/tiers/change-plan-form";
 import { V3CoachTabs } from "@/components/v3/coach-tabs";
+import { hasFeature } from "@/config/tiers";
 import { v3ArchetypeName, v3ContextName } from "@/config/v3";
 import { requireCoachOfAthlete } from "@/lib/auth/dal";
 import { addDays } from "@/lib/dates";
@@ -12,7 +14,7 @@ import { getV3Plan } from "@/lib/v3/data";
 
 export default async function V3CoachAthleteLayout({ children, params }: LayoutProps<"/coach/athletes/[athleteId]">) {
   const { athleteId } = await params;
-  await requireCoachOfAthlete(athleteId);
+  const { profile } = await requireCoachOfAthlete(athleteId);
   const day = await today();
   const plan = await getV3Plan(athleteId, day);
   if (!plan) notFound();
@@ -38,6 +40,14 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
             <Badge key={c}>{v3ContextName(c)}</Badge>
           ))}
         </div>
+      </div>
+      <div className="mb-5 rounded-xl border border-line bg-surface px-4 py-3">
+        <ChangePlanForm athleteId={athleteId} tier={profile.tier} />
+        {!hasFeature(profile.tier, "check_ins") ? (
+          <p className="mt-2 text-xs text-ink-3">
+            On the free profile the player can&apos;t use the schedule, reminders, check-ins or reports. You can still see and set up their plan.
+          </p>
+        ) : null}
       </div>
       <V3CoachTabs athleteId={athleteId} unread={unread} />
       {children}

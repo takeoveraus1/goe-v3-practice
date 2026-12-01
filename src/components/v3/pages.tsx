@@ -19,6 +19,7 @@ import { V3ProfileForm } from "./forms/profile-form";
 import { V3RoadmapForm } from "./forms/roadmap-form";
 import { CheckInStatusLine, PlanView } from "./plan-view";
 import { SavedNotice } from "./saved-notice";
+import { viewerFeatures } from "@/lib/tiers";
 
 /**
  * Page bodies shared by the athlete's routes (/athlete/…) and the coach's
@@ -57,12 +58,12 @@ function EditHeader({ base, title, description, action, backLabel = "Back to the
 }
 
 export async function PlanBody({ athleteId, base, viewerRole, saved, header }: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode }) {
-  const loaded = await loadPlan(athleteId);
+  const [loaded, features] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId)]);
   return (
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
-      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} />
+      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} />
     </>
   );
 }

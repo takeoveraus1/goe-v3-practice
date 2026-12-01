@@ -1,30 +1,41 @@
-import { CalendarDays, ClipboardList, NotebookPen } from "lucide-react";
+import { BadgeCheck, CalendarDays, ClipboardList, NotebookPen } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { reportTimeZone } from "@/app/actions/reminders";
 import type { NavItem } from "@/components/shell/nav-link";
 import { SaveTimeZone } from "@/components/time-zone-reporter";
 import { V3Shell } from "@/components/v3/v3-shell";
+import { hasFeature, type Tier } from "@/config/tiers";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAthlete } from "@/lib/auth/dal";
+import { getAthleteTier } from "@/lib/tiers";
 
-const NAV: NavItem[] = [
-  {
-    href: "/athlete",
-    label: "Dashboard",
-    icon: <ClipboardList aria-hidden />,
-    exact: true,
-    alsoMatches: ["/athlete/profile", "/athlete/goals", "/athlete/roadmap", "/athlete/blocks"],
-  },
-  { href: "/athlete/week", label: "This week", icon: <CalendarDays aria-hidden />, alsoMatches: ["/athlete/reminders"] },
-  { href: "/athlete/check-ins", label: "Check-ins", icon: <NotebookPen aria-hidden /> },
-];
+/** The player's menu: only what their plan includes, plus "My plan". */
+function navFor(tier: Tier): NavItem[] {
+  return [
+    {
+      href: "/athlete",
+      label: "Dashboard",
+      icon: <ClipboardList aria-hidden />,
+      exact: true,
+      alsoMatches: ["/athlete/profile", "/athlete/goals", "/athlete/roadmap", "/athlete/blocks"],
+    },
+    ...(hasFeature(tier, "schedule")
+      ? [{ href: "/athlete/week", label: "This week", icon: <CalendarDays aria-hidden />, alsoMatches: ["/athlete/reminders"] }]
+      : []),
+    ...(hasFeature(tier, "check_ins") ? [{ href: "/athlete/check-ins", label: "Check-ins", icon: <NotebookPen aria-hidden /> }] : []),
+    { href: "/athlete/plan", label: "My plan", icon: <BadgeCheck aria-hidden /> },
+  ];
+}
 
 export default async function V3AthleteLayout({ children }: LayoutProps<"/athlete">) {
   const user = await requireAthlete();
-  const row = await db.query.users.findFirst({ columns: { timeZone: true }, where: eq(users.id, user.id) });
+  const [row, tier] = await Promise.all([
+    db.query.users.findFirst({ columns: { timeZone: true }, where: eq(users.id, user.id) }),
+    getAthleteTier(user.id),
+  ]);
   return (
-    <V3Shell user={user} nav={NAV} homeHref="/athlete">
+    <V3Shell user={user} nav={navFor(tier)} homeHref="/athlete">
       <SaveTimeZone saved={row?.timeZone ?? null} save={reportTimeZone} />
       {children}
     </V3Shell>

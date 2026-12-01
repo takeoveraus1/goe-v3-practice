@@ -11,6 +11,7 @@ import { createSession, deleteSession } from "@/lib/auth/session";
 import { homePathFor } from "@/lib/auth/session-token";
 import { invalid, type FormState } from "@/lib/form-state";
 import { normalizePhone } from "@/lib/phone";
+import { hasFeature, isTier } from "@/config/tiers";
 
 const email = z
   .string()
@@ -42,6 +43,7 @@ const registerSchema = z.object({
   role: z.enum(["athlete", "coach"], { message: "Choose athlete or coach." }),
   inviteCode: z.string().optional(),
   phone: z.string().optional(),
+  tier: z.string().optional(),
 });
 
 export async function register(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -49,9 +51,14 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
   if (!parsed.success) return invalid(parsed.error);
   const { name, password, role } = parsed.data;
 
-  // Players get session reminders by text, so they must give a mobile number.
-  const phone = role === "athlete" ? normalizePhone(parsed.data.phone ?? "") : null;
-  if (role === "athlete" && !phone) {
+  // Players choose a plan; it decides what they can use (src/config/tiers.ts).
+  const tier = role === "athlete" ? (isTier(parsed.data.tier) ? parsed.data.tier : null) : null;
+  if (role === "athlete" && !tier) return { fieldErrors: { tier: "Choose a plan." }, error: "Please fix the highlighted fields." };
+
+  // Plans with reminders text them, so those players must give a mobile number.
+  const needsMobile = tier !== null && hasFeature(tier, "reminders");
+  const phone = needsMobile ? normalizePhone(parsed.data.phone ?? "") : null;
+  if (needsMobile && !phone) {
     const message = parsed.data.phone?.trim() ? "That doesn't look like a mobile number. Try something like 0412 345 678." : "Enter your mobile number.";
     return { fieldErrors: { phone: message }, error: "Please fix the highlighted fields." };
   }
@@ -84,7 +91,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
 
   await db.transaction(async (tx) => {
     await tx.insert(users).values({ id: userId, name, email: parsed.data.email, passwordHash, role, inviteCode, phone });
-    if (role === "athlete") await tx.insert(athleteProfiles).values({ userId, coachId });
+    if (role === "athlete") await tx.insert(athleteProfiles).values({ userId, coachId, tier: tier ?? "free" });
   });
 
   await createSession({ userId, role });

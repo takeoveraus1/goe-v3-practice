@@ -3,7 +3,8 @@ import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { DEFAULT_TIMEZONE } from "@/config/app";
 import { REMINDER_POLICY } from "@/config/schedule";
 import { db } from "@/db";
-import { users, v3Categories, v3Notifications, v3Sessions, type NotificationChannelName } from "@/db/schema";
+import { hasFeature } from "@/config/tiers";
+import { athleteProfiles, users, v3Categories, v3Notifications, v3Sessions, type NotificationChannelName } from "@/db/schema";
 import { appBaseUrl } from "@/lib/app-url";
 import { addDays, startOfWeek } from "@/lib/dates";
 import { emailChannel } from "@/lib/notify/email";
@@ -17,7 +18,8 @@ import { dueReminders } from "./plan";
  * One pass of the reminder job: work out which reminders are due (in each
  * player's own time zone), add them to the outbox once per channel – every
  * player gets email and text (see REMINDER_POLICY; the dedupe key makes each go
- * in only once) – then send whatever is waiting. Players can't opt out.
+ * in only once) – then send whatever is waiting. Players can't opt out, but
+ * only tiers that include reminders get them.
  *
  * Reminders are due 15 minutes after a session ends, so run this every minute
  * for them to arrive on time. Running it more often never sends anything twice.
@@ -78,8 +80,9 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
 
   const athleteIds = [...new Set(sessions.map((s) => s.athleteId))];
   if (athleteIds.length) {
-    const [people, categories] = await Promise.all([
+    const [people, profiles, categories] = await Promise.all([
       db.query.users.findMany({ columns: { id: true, name: true, timeZone: true, phone: true }, where: inArray(users.id, athleteIds) }),
+      db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true }, where: inArray(athleteProfiles.userId, athleteIds) }),
       (() => {
         const blockIds = [...new Set(sessions.map((s) => s.blockId).filter((id): id is string => Boolean(id)))];
         return blockIds.length ? db.query.v3Categories.findMany({ where: inArray(v3Categories.blockId, blockIds) }) : Promise.resolve([]);
@@ -88,7 +91,11 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
     const nameOf = new Map(categories.map((c) => [c.id, c.name]));
     const categoriesOfBlock = (blockId: string | null) => categories.filter((c) => c.blockId === blockId).sort((a, b) => a.position - b.position).map((c) => c.name);
 
+    const tierOf = new Map(profiles.map((p) => [p.userId, p.tier]));
+
     for (const person of people) {
+      // Reminders are part of the paid tiers only (see src/config/tiers.ts).
+      if (!hasFeature(tierOf.get(person.id) ?? "free", "reminders")) continue;
       summary.athletesChecked++;
       // Texts need a mobile number; players without one yet are asked for it in the app.
       const wanted = policy.channels.filter((c) => c !== "sms" || Boolean(person.phone));

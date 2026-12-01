@@ -20,6 +20,16 @@ Players also plan their **week** (the first screen after logging in):
 
 **End-of-block report**: for any current or finished block, on screen and as a **PDF download** (player and their coach only). Three parts: (1) each focus area's weekly trend, overall direction and hours worked; (2) goals and action-step progress, including steps ticked off during the block; (3) reflections: weekly check-in journals, coach feedback, session notes, and how feeling and confidence went. Linked from the Training Block card, past blocks, and the hours table on This week. No AI is involved, so it costs nothing to run.
 
+**Plans (service tiers)**: set in `src/config/tiers.ts` (names, prices, what's included, and which app features each plan opens). Players choose a plan when they sign up (`/register?plan=self_directed` preselects one); after that the coach changes it from the player's page. Every page, action, the PDF download and the reminder job check the plan on the server, and players see a "not part of your plan" screen for anything else. Coaches always see everything for their players.
+
+| Plan | Price (AUD incl. GST) | Opens in the app |
+|---|---|---|
+| Free profile | Free | Dashboard (profile, archetype, roadmap, goals, training blocks), My plan |
+| Tier 1 · Self-directed | $9.99 / week | + This week (schedule), reminders, weekly check-ins, end-of-block report |
+| Tier 2 · GOE Directed | $79.99 / week | Same app features as Self-directed; the extra is time with Hesh (fortnightly calls, pathway guidance) |
+
+Payments aren't connected yet, so choosing a plan doesn't charge anyone.
+
 Coaches share an invite code. Athletes enter it when they sign up, or later on their plan page. The coach then sees every athlete's block, context and latest trends, the review points coming up, and the check-ins waiting for feedback. Coaches can edit any part of an athlete's plan except the check-ins.
 
 ## Keep it private (access code)

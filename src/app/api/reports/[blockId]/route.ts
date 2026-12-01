@@ -1,6 +1,7 @@
 import { authorizeAthleteAccess } from "@/lib/auth/dal";
 import { blockOwner, getBlockReport, reportFileName } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
+import { viewerFeatures } from "@/lib/tiers";
 import { localNow } from "@/lib/schedule/time";
 import { viewerTimeZone } from "@/lib/today";
 
@@ -9,7 +10,9 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/repo
   const { blockId } = await params;
   const athleteId = await blockOwner(blockId);
   // Same answer for "no such block" and "not yours", so block ids can't be probed.
-  if (!athleteId || !(await authorizeAthleteAccess(athleteId))) return new Response("Not found", { status: 404 });
+  const viewer = athleteId ? await authorizeAthleteAccess(athleteId) : null;
+  if (!athleteId || !viewer) return new Response("Not found", { status: 404 });
+  if (!(await viewerFeatures(viewer, athleteId)).has("reports")) return new Response("The end-of-block report isn't part of this plan.", { status: 403 });
 
   const zone = await viewerTimeZone();
   const report = await getBlockReport(blockId, localNow(zone), zone);

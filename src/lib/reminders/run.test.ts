@@ -74,6 +74,10 @@ beforeEach(async () => {
       { email: "demo@goe.test", name: "Demo Player", role: "athlete", passwordHash: "x", timeZone: "Australia/Sydney" },
     ])
     .returning({ id: schema.users.id });
+  await db.insert(schema.athleteProfiles).values([
+    { userId: alex, tier: "self_directed" },
+    { userId: demo, tier: "goe_directed" },
+  ]);
   [{ id: blockId }] = await db
     .insert(schema.v3Blocks)
     .values({ athleteId: alex, name: "Pre-season", startDate: "2026-11-16", endDate: "2026-12-13" })
@@ -128,6 +132,14 @@ describe("runReminders", () => {
     expect(await runReminders(NOW, channels)).toMatchObject({ queued: 1, sent: 1 });
     expect(channels.email.sent).toHaveLength(1);
     expect(channels.sms.sent).toHaveLength(0);
+  });
+
+  it("sends nothing to players on the free profile", async () => {
+    await db.update(schema.athleteProfiles).set({ tier: "free" }).where(eq(schema.athleteProfiles.userId, alex));
+    await addSession(alex, "18:30");
+    const channels = fakeChannels();
+    expect(await runReminders(NOW, channels)).toMatchObject({ athletesChecked: 0, queued: 0, sent: 0 });
+    expect(channels.email.sent).toHaveLength(0);
   });
 
   it("doesn't remind about a session that's already logged", async () => {

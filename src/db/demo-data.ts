@@ -7,6 +7,7 @@
  *   Mia    – coming back from an ankle injury; week 3 checked in, waiting for feedback.
  *   Tom    – nothing set up yet, to show the empty starting point.
  *
+ * Tiers: Jordan is on GOE Directed, Mia on Self-directed, Tom on the Free profile.
  * Jordan and Mia also get a weekly schedule (see demo-schedule.ts).
  */
 import { DEMO_INVITE_CODE, DEMO_PASSWORD } from "../config/demo";
@@ -36,14 +37,15 @@ export async function seedDemoData(today: string): Promise<void> {
   const coachId = crypto.randomUUID();
   await db.insert(users).values({ id: coachId, email: "coach@goe.test", name: "Sam Taylor", role: "coach", passwordHash, inviteCode: DEMO_INVITE_CODE });
 
-  for (const [email, name] of [
-    ["jordan@goe.test", "Jordan Ellis"],
-    ["mia@goe.test", "Mia Chen"],
-    ["tom@goe.test", "Tom Okafor"],
+  // One demo player per tier.
+  for (const [email, name, tier] of [
+    ["jordan@goe.test", "Jordan Ellis", "goe_directed"],
+    ["mia@goe.test", "Mia Chen", "self_directed"],
+    ["tom@goe.test", "Tom Okafor", "free"],
   ] as const) {
     const id = crypto.randomUUID();
     await db.insert(users).values({ id, email, name, role: "athlete", passwordHash });
-    await db.insert(athleteProfiles).values({ userId: id, coachId });
+    await db.insert(athleteProfiles).values({ userId: id, coachId, tier });
   }
 
   await seedDemoPlans(today);

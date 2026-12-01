@@ -127,19 +127,6 @@ test("every player is reminded by email and text – there's nothing to turn off
   await expect(page.getByLabel("Mobile number")).toHaveValue("+61 491 570 158");
 });
 
-test("a player without a mobile number is asked for one on their dashboard and week", async ({ page }) => {
-  await login(page, "tom@goe.test");
-  await expect(page).toHaveURL(/\/athlete$/);
-  await expect(page.getByText("Add your mobile number")).toBeVisible();
-  await page.goto("/athlete/week");
-  await expect(page.getByText("Add your mobile number")).toBeVisible();
-  await page.getByLabel("Mobile number").fill("0491 570 159");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Add your mobile number")).toHaveCount(0);
-  await page.goto("/athlete");
-  await expect(page.getByText("Add your mobile number")).toHaveCount(0);
-});
-
 test("the reminder job needs its secret, and never emails demo accounts", async ({ request }) => {
   expect((await request.get("/api/cron/reminders")).status()).toBe(401);
   expect((await request.get("/api/cron/reminders", { headers: { Authorization: "Bearer wrong" } })).status()).toBe(401);

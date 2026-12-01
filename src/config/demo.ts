@@ -3,10 +3,10 @@ export const DEMO_PASSWORD = "password123";
 export const DEMO_INVITE_CODE = "GOEDEMO";
 
 export const DEMO_ACCOUNTS = [
-  { email: "jordan@goe.test", label: "Athlete", description: "pre-season block, week 3 check-in open" },
+  { email: "jordan@goe.test", label: "Athlete", description: "GOE Directed · pre-season block, week 3 check-in open" },
   { email: "coach@goe.test", label: "Coach", description: `invite code ${DEMO_INVITE_CODE}` },
-  { email: "mia@goe.test", label: "Athlete", description: "coming back from injury" },
-  { email: "tom@goe.test", label: "Athlete", description: "new, nothing set up yet" },
+  { email: "mia@goe.test", label: "Athlete", description: "Self-directed · coming back from injury" },
+  { email: "tom@goe.test", label: "Athlete", description: "Free profile · new, nothing set up yet" },
 ] as const;
 
 /**

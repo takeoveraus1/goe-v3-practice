@@ -8,15 +8,19 @@ import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/cn";
 import { useFormAction } from "@/lib/use-form-action";
+import { PlanPicker } from "@/components/tiers/plan-picker";
+import { hasFeature, type Tier } from "@/config/tiers";
 
 const ROLES = [
   { value: "athlete", label: "I'm an athlete", description: "Track my game and progress", icon: Dumbbell },
   { value: "coach", label: "I'm a coach", description: "Evaluate and develop players", icon: Whistle },
 ] as const;
 
-export function RegisterForm({ defaultInviteCode }: { defaultInviteCode: string }) {
+export function RegisterForm({ defaultInviteCode, defaultTier }: { defaultInviteCode: string; defaultTier: Tier | null }) {
   const { state, onSubmit, pending } = useFormAction(register);
   const [role, setRole] = useState<"athlete" | "coach">("athlete");
+  const [tier, setTier] = useState<Tier | null>(defaultTier);
+  const needsMobile = tier !== null && hasFeature(tier, "reminders");
   const errors = state.fieldErrors ?? {};
 
   return (
@@ -56,7 +60,8 @@ export function RegisterForm({ defaultInviteCode }: { defaultInviteCode: string 
       <Field label="Password" htmlFor="password" error={errors.password} hint="At least 8 characters.">
         <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} />
       </Field>
-      {role === "athlete" ? (
+      {role === "athlete" ? <PlanPicker value={tier} onChange={setTier} error={errors.tier} /> : null}
+      {role === "athlete" && needsMobile ? (
         <Field label="Mobile number" htmlFor="phone" error={errors.phone} hint="Session reminders are texted to this number.">
           <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0412 345 678" required />
         </Field>

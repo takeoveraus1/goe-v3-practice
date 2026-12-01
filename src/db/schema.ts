@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { TIERS } from "../config/tiers";
 
 /**
  * GOE Platform – Version 3 Practice. Accounts (athletes and coaches, linked by a
@@ -46,6 +47,8 @@ export const athleteProfiles = sqliteTable(
       .primaryKey()
       .references(() => users.id, { onDelete: "cascade" }),
     coachId: text("coach_id").references(() => users.id, { onDelete: "set null" }),
+    /** Subscription tier – decides which features the player can open. See src/config/tiers.ts. */
+    tier: text("tier", { enum: TIERS }).notNull().default("free"),
     createdAt: createdAt(),
   },
   (t) => [index("athlete_profiles_coach_idx").on(t.coachId)],

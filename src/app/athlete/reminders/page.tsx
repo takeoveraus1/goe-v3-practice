@@ -12,12 +12,15 @@ import { emailChannel } from "@/lib/notify/email";
 import { smsChannel } from "@/lib/notify/sms";
 import { formatPhone } from "@/lib/phone";
 import { isDemoAddress } from "@/lib/reminders/run";
+import { planGate } from "@/components/tiers/not-in-plan";
 
 export const metadata: Metadata = { title: "Reminders" };
 
 /** How session reminders work. Players can't turn them off; they can only keep their mobile number up to date. */
 export default async function RemindersPage() {
   const user = await requireAthlete();
+  const blocked = await planGate(user.id, "reminders");
+  if (blocked) return blocked;
   const row = await db.query.users.findFirst({ columns: { timeZone: true, phone: true }, where: eq(users.id, user.id) });
   const notOn = [!emailChannel.isConfigured() ? "email" : null, !smsChannel.isConfigured() ? "texts" : null].filter(Boolean);
 

@@ -12,6 +12,7 @@ import type { V3BlockView, V3GoalView, V3Plan } from "@/lib/v3/data";
 import { v3NextSetupStep, v3SetupSteps, type V3SetupStepKey } from "@/lib/v3/setup";
 import { StepToggle } from "./step-toggle";
 import { TrendLegend, TrendMark } from "./trend";
+import type { Feature } from "@/config/tiers";
 
 /**
  * The dashboard, top to bottom: Identity & Archetype → Training Block →
@@ -185,7 +186,8 @@ const PHASE_BADGE = {
   past: { tone: "neutral", label: "Finished" },
 } as const;
 
-function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan; today: string; base: string; viewerRole: Role }) {
+function TrainingBlockSection({ plan, today, base, viewerRole, features }: { plan: V3Plan; today: string; base: string; viewerRole: Role; features: ReadonlySet<Feature> }) {
+  const showReports = features.has("reports");
   const block = plan.currentBlock ?? plan.nextBlock;
   const others = [...plan.blocks].reverse().filter((b) => b.id !== block?.id);
   const newBlock = (
@@ -199,7 +201,7 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
     return (
       <Section id="training-block" title="Training Block" description={`The block's dates and up to ${V3_MAX_CATEGORIES} focus areas, rated each week.`}>
         <Empty action={newBlock}>No training block yet. Set the dates and up to {V3_MAX_CATEGORIES} things to work on.</Empty>
-        {others.length ? <OtherBlocks blocks={others} base={base} /> : null}
+        {others.length ? <OtherBlocks blocks={others} base={base} showReports={showReports} /> : null}
       </Section>
     );
   }
@@ -233,7 +235,7 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
             </span>
           </p>
         </div>
-        {block.progress.phase !== "upcoming" ? (
+        {showReports && block.progress.phase !== "upcoming" ? (
           <Link href={`${base}/blocks/${block.id}/report`} className="-mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
             <FileText className="size-4" aria-hidden />
             {isCurrent ? "End-of-block report (so far)" : "End-of-block report"}
@@ -286,7 +288,16 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
           <div className="flex items-start gap-2">
             <NotebookPen className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
             <div>
-              <CheckInStatusLine block={block} today={today} />
+              {features.has("check_ins") ? (
+                <CheckInStatusLine block={block} today={today} />
+              ) : (
+                <p className="text-sm text-ink-2">
+                  Weekly check-ins are part of the Self-directed and GOE Directed plans.{" "}
+                  <Link href="/athlete/plan" className="font-medium text-practice hover:underline">
+                    See plans
+                  </Link>
+                </p>
+              )}
               {block.nextReview ? (
                 <p className="mt-1 text-xs text-ink-3">
                   Next review: <span className="text-ink-2">{block.nextReview.label}</span> · {day(block.nextReview.date)} ({relativeDay(block.nextReview.date, today)})
@@ -294,7 +305,7 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
               ) : null}
             </div>
           </div>
-          {viewerRole === "athlete" && isCurrent ? (
+          {viewerRole === "athlete" && isCurrent && features.has("check_ins") ? (
             <ButtonLink href="/athlete/check-ins/new" size="sm" variant={status.kind === "open" ? "primary" : "secondary"} className="shrink-0">
               {status.kind === "open" ? `Check in for week ${status.week}` : "Open check-in"}
             </ButtonLink>
@@ -302,7 +313,7 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          {others.length ? <OtherBlocks blocks={others} base={base} /> : <p className="text-xs text-ink-3">No other blocks yet.</p>}
+          {others.length ? <OtherBlocks blocks={others} base={base} showReports={showReports} /> : <p className="text-xs text-ink-3">No other blocks yet.</p>}
           {newBlock}
         </div>
       </div>
@@ -310,7 +321,7 @@ function TrainingBlockSection({ plan, today, base, viewerRole }: { plan: V3Plan;
   );
 }
 
-function OtherBlocks({ blocks, base }: { blocks: V3BlockView[]; base: string }) {
+function OtherBlocks({ blocks, base, showReports }: { blocks: V3BlockView[]; base: string; showReports: boolean }) {
   return (
     <div className="min-w-0 text-sm">
       <p className="text-xs font-medium text-ink-3">Other blocks</p>
@@ -326,7 +337,7 @@ function OtherBlocks({ blocks, base }: { blocks: V3BlockView[]; base: string }) 
               <span className="text-xs text-ink-3 tabular">
                 {formatDate(b.startDate)} – {formatDate(b.endDate)}
               </span>
-              {b.progress.phase !== "upcoming" ? (
+              {showReports && b.progress.phase !== "upcoming" ? (
                 <Link href={`${base}/blocks/${b.id}/report`} className="text-xs font-medium text-practice hover:underline" aria-label={`End-of-block report: ${b.name}`}>
                   Report
                 </Link>
@@ -470,12 +481,12 @@ function ActionStepsSection({ plan, today, base }: { plan: V3Plan; today: string
   );
 }
 
-export function PlanView({ plan, today, base, viewerRole }: { plan: V3Plan; today: string; base: string; viewerRole: Role }) {
+export function PlanView({ plan, today, base, viewerRole, features }: { plan: V3Plan; today: string; base: string; viewerRole: Role; features: ReadonlySet<Feature> }) {
   return (
     <div className="space-y-4">
       <GettingStarted plan={plan} base={base} />
       <IdentitySection plan={plan} base={base} />
-      <TrainingBlockSection plan={plan} today={today} base={base} viewerRole={viewerRole} />
+      <TrainingBlockSection plan={plan} today={today} base={base} viewerRole={viewerRole} features={features} />
       <RoadmapSection plan={plan} today={today} base={base} />
       <ActionStepsSection plan={plan} today={today} base={base} />
     </div>

@@ -41,6 +41,7 @@ import { today } from "@/lib/today";
 import { rangesOverlap, v3BlockLengthDays, v3StartedWeeks } from "@/lib/v3/blocks";
 import { optionalText } from "@/lib/validation";
 import { v3PlanPath } from "@/lib/v3/paths";
+import { featureBlocked } from "@/lib/tiers";
 
 const NOT_ALLOWED: FormState = { error: "You can't edit this athlete's plan." };
 
@@ -385,6 +386,8 @@ const TREND_KEYS: ReadonlySet<string> = new Set(V3_TRENDS.map((t) => t.key));
 
 export async function saveV3CheckIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const athlete = await requireAthlete();
+  const blocked = await featureBlocked(athlete, athlete.id, "check_ins");
+  if (blocked) return { error: blocked };
   const blockId = str(formData, "blockId");
   const week = Number(str(formData, "week"));
   const notes = str(formData, "notes").slice(0, 2000) || null;

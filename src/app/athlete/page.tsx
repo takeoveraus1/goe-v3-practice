@@ -8,12 +8,13 @@ import { V3_VERSION_LABEL } from "@/config/v3";
 import { requireAthlete } from "@/lib/auth/dal";
 import { formatLongDate } from "@/lib/dates";
 import { getMobileNumber } from "@/lib/schedule/data";
+import { athleteHasFeature } from "@/lib/tiers";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function V3AthleteDashboard({ searchParams }: PageProps<"/athlete">) {
   const user = await requireAthlete();
-  const [{ saved }, phone] = await Promise.all([searchParams, getMobileNumber(user.id)]);
+  const [{ saved }, phone, reminders] = await Promise.all([searchParams, getMobileNumber(user.id), athleteHasFeature(user.id, "reminders")]);
   return (
     <PlanBody
       athleteId={user.id}
@@ -27,7 +28,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
             title={`Hey ${plan.athlete.name.split(" ")[0]}`}
             description="Who you are as a player, your training block, where you're heading, and the steps to get there."
           />
-          {!phone ? <MobileNumberPrompt /> : null}
+          {reminders && !phone ? <MobileNumberPrompt /> : null}
           {!plan.coach ? (
             <Card className="mb-4 border-accent/40 p-5" id="coach">
               <p className="mb-3 text-sm text-ink-2">Got a coach? Enter their invite code so they can see your plan, leave feedback on your check-ins and help with your blocks.</p>
