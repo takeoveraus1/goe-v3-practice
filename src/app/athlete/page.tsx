@@ -8,20 +8,29 @@ import { V3_VERSION_LABEL } from "@/config/v3";
 import { requireAthlete } from "@/lib/auth/dal";
 import { formatLongDate } from "@/lib/dates";
 import { getMobileNumber } from "@/lib/schedule/data";
-import { athleteHasFeature } from "@/lib/tiers";
+import { getAthleteTier } from "@/lib/tiers";
+import { EndOfBlockCallCard } from "@/components/tiers/end-of-block-call";
+import { UpgradeNudge } from "@/components/tiers/upgrade-nudge";
+import { hasFeature } from "@/config/tiers";
+import { endOfBlockCall } from "@/lib/calls";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function V3AthleteDashboard({ searchParams }: PageProps<"/athlete">) {
   const user = await requireAthlete();
-  const [{ saved }, phone, reminders] = await Promise.all([searchParams, getMobileNumber(user.id), athleteHasFeature(user.id, "reminders")]);
+  const [{ saved }, phone, tier] = await Promise.all([searchParams, getMobileNumber(user.id), getAthleteTier(user.id)]);
+  const reminders = hasFeature(tier, "reminders");
   return (
     <PlanBody
       athleteId={user.id}
       base="/athlete"
       viewerRole="athlete"
       saved={saved}
-      header={({ plan, today }) => (
+      footer={<UpgradeNudge tier={tier} place="dashboard" />}
+      header={({ plan, today }) => {
+        // Self-directed: a 20-minute call with Hesh after each block.
+        const call = tier === "self_directed" ? endOfBlockCall(plan.blocks, today) : null;
+        return (
         <>
           <PageHeader
             eyebrow={`${V3_VERSION_LABEL} · ${formatLongDate(today)}`}
@@ -29,6 +38,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
             description="Who you are as a player, your training block, where you're heading, and the steps to get there."
           />
           {reminders && !phone ? <MobileNumberPrompt /> : null}
+          {call ? <EndOfBlockCallCard call={call} today={today} reportHref={`/athlete/blocks/${call.block.id}/report`} /> : null}
           {!plan.coach ? (
             <Card className="mb-4 border-accent/40 p-5" id="coach">
               <p className="mb-3 text-sm text-ink-2">Got a coach? Enter their invite code so they can see your plan, leave feedback on your check-ins and help with your blocks.</p>
@@ -36,7 +46,8 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
             </Card>
           ) : null}
         </>
-      )}
+        );
+      }}
     />
   );
 }

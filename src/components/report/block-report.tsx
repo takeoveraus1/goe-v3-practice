@@ -57,7 +57,19 @@ function ratingLine(summary: RatingSummary, labels: readonly string[]): ReactNod
 }
 
 /** The end-of-block report: focus areas and hours, goals and progress, reflections and journal. */
-export function BlockReportView({ report, backHref, pdfHref }: { report: BlockReport; backHref: string; pdfHref: string }) {
+export function BlockReportView({
+  report,
+  backHref,
+  pdfHref,
+  note,
+  footer,
+}: {
+  report: BlockReport;
+  backHref: string;
+  pdfHref: string;
+  note?: ReactNode;
+  footer?: ReactNode;
+}) {
   const { block, sessions } = report;
   const weeks = Array.from({ length: block.totalWeeks }, (_, i) => i + 1);
   const typesDone = (Object.keys(sessions.doneByType) as Array<keyof typeof sessions.doneByType>)
@@ -80,6 +92,7 @@ export function BlockReportView({ report, backHref, pdfHref }: { report: BlockRe
               {report.coachName ? ` · Coach: ${report.coachName}` : ""}
             </p>
             <p className="mt-1 text-sm text-ink-3">{statusLine(report)}</p>
+            {note ? <p className="mt-2 flex items-center gap-2 text-sm text-accent">{note}</p> : null}
           </div>
           {/* A plain link: the PDF comes from an API route, not a page. */}
           <a href={pdfHref} download className={buttonClasses("primary", "md", "shrink-0")}>
@@ -285,6 +298,7 @@ export function BlockReportView({ report, backHref, pdfHref }: { report: BlockRe
           )}
         </div>
       </ReportSection>
+      {footer}
     </div>
   );
 }

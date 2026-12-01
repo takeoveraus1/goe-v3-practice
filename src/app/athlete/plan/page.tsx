@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { PageHeader } from "@/components/shell/app-shell";
 import { TierCard } from "@/components/tiers/tier-card";
-import { EVERY_CLIENT, PATHWAYS, TIERS, TIER_META, formatPrice } from "@/config/tiers";
+import { EVERY_CLIENT, PATHWAYS, TIERS, TIER_META, UPGRADE_NUDGES, formatPrice } from "@/config/tiers";
 import { V3_VERSION_LABEL } from "@/config/v3";
 import { db } from "@/db";
 import { athleteProfiles } from "@/db/schema";
@@ -39,7 +39,7 @@ export default async function MyPlanPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         {TIERS.map((t) => (
-          <TierCard key={t} tier={t} current={t === tier} />
+          <TierCard key={t} tier={t} current={t === tier} nextStep={UPGRADE_NUDGES[tier]?.to === t} />
         ))}
       </div>
 

@@ -1,4 +1,4 @@
-import { ChevronRight, Diamond, MessageSquare, Users } from "lucide-react";
+import { ChevronRight, Diamond, MessageSquare, PhoneCall, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InviteCode } from "@/components/coach/invite-code";
@@ -17,6 +17,7 @@ import { eq } from "drizzle-orm";
 import { TIER_META, hasFeature, type Tier } from "@/config/tiers";
 import { db } from "@/db";
 import { athleteProfiles } from "@/db/schema";
+import { endOfBlockCall } from "@/lib/calls";
 
 export const metadata: Metadata = { title: "Athletes" };
 
@@ -45,6 +46,14 @@ export default async function V3CoachHome() {
     db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true }, where: eq(athleteProfiles.coachId, coach.id) }),
   ]);
   const tierOf = new Map(profiles.map((p) => [p.userId, p.tier]));
+  // Self-directed players get a 20-minute call after each block.
+  const calls = roster
+    .filter((plan) => tierOf.get(plan.athlete.id) === "self_directed")
+    .flatMap((plan) => {
+      const call = endOfBlockCall(plan.blocks, today);
+      return call ? [{ plan, call }] : [];
+    })
+    .sort((a, b) => (a.call.block.endDate < b.call.block.endDate ? -1 : 1));
 
   const windowEnd = addDays(today, REVIEW_WINDOW_DAYS);
   const feedbackSince = addDays(today, -FEEDBACK_WINDOW_DAYS);
@@ -142,6 +151,39 @@ export default async function V3CoachHome() {
           </CardBody>
         </Card>
       </div>
+
+      <Card className="mt-4" aria-label="End-of-block calls">
+        <CardHeader title="End-of-block calls" description="20 minutes with each Self-directed player after their block, to go through the report and set up the next one." />
+        <CardBody>
+          {calls.length === 0 ? (
+            <p className="text-sm text-ink-3">No end-of-block calls due in the next week.</p>
+          ) : (
+            <ul className="space-y-2">
+              {calls.map(({ plan, call }) => (
+                <li key={call.block.id}>
+                  <Link
+                    href={`/coach/athletes/${plan.athlete.id}/blocks/${call.block.id}/report`}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm",
+                      call.phase === "due" ? "bg-accent-soft hover:brightness-125" : "bg-surface-2/70 hover:bg-surface-3",
+                    )}
+                  >
+                    <PhoneCall className="size-4 shrink-0 text-accent" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium text-ink">{plan.athlete.name}</span>
+                      <span className="block truncate text-xs text-ink-3">
+                        {call.block.name} · {call.phase === "due" ? `finished ${relativeDay(call.block.endDate, today)} – call due` : `ends ${relativeDay(call.block.endDate, today)}`}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs text-ink-2 tabular">{day(call.block.endDate)}</span>
+                    <ChevronRight className="size-4 text-ink-3" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
 
       <h2 className="mb-3 mt-8 text-sm font-semibold text-ink-2">
         Roster <span className="text-ink-3">({roster.length})</span>

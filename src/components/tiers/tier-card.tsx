@@ -10,14 +10,14 @@ const HEAD: Record<Tier, string> = {
 };
 
 /** One plan, as on the tiers sheet: who it's for, what's included, consultant time. */
-export function TierCard({ tier, current = false }: { tier: Tier; current?: boolean }) {
+export function TierCard({ tier, current = false, nextStep = false }: { tier: Tier; current?: boolean; nextStep?: boolean }) {
   const meta = TIER_META[tier];
   return (
     <section className={cn("flex flex-col overflow-hidden rounded-2xl border bg-surface", current ? "border-accent" : "border-line")} aria-label={meta.name}>
       <div className={cn("px-5 py-4", HEAD[tier])}>
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">{meta.level}</p>
-          {current ? <Badge tone="accent">Your plan</Badge> : null}
+          {current ? <Badge tone="accent">Your plan</Badge> : nextStep ? <Badge>Next step up</Badge> : null}
         </div>
         <h3 className="mt-0.5 text-lg font-semibold">{meta.name}</h3>
       </div>

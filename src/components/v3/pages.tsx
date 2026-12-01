@@ -57,13 +57,21 @@ function EditHeader({ base, title, description, action, backLabel = "Back to the
   );
 }
 
-export async function PlanBody({ athleteId, base, viewerRole, saved, header }: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode }) {
+export async function PlanBody({
+  athleteId,
+  base,
+  viewerRole,
+  saved,
+  header,
+  footer,
+}: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
   const [loaded, features] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId)]);
   return (
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
       <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} />
+      {footer}
     </>
   );
 }

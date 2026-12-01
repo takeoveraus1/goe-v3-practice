@@ -63,7 +63,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
       "Weekly check-ins and journal",
       "Automated end-of-block report (PDF)",
       "Technical support",
-      "20-minute end-of-block call to set up the next block",
+      "20-minute call with Hesh after each block to set up the next one",
     ],
     consultantTime: "About 20 minutes per block",
     features: SELF_DIRECTED_FEATURES,
@@ -78,6 +78,24 @@ export const TIER_META: Record<Tier, TierMeta> = {
     included: ["30-minute call with Hesh every fortnight", "Pathway guidance: trials, recruitment, game tape, relationships with coaches", "Block review and set-up done in the calls"],
     consultantTime: "About 60 minutes per block",
     features: SELF_DIRECTED_FEATURES,
+  },
+};
+
+/**
+ * Gentle nudges to the next plan up – one line, easy to hide, never in the way.
+ * Shown to players only (never to coaches, and never on GOE Directed).
+ */
+export const UPGRADE_NUDGES: Partial<Record<Tier, { to: Tier; dashboard: string; report?: string }>> = {
+  free: {
+    to: "self_directed",
+    dashboard:
+      "Get more out of every session. Self-directed adds a weekly schedule, a reminder after each session, weekly check-ins and an end-of-block report, for $9.99 a week.",
+  },
+  self_directed: {
+    to: "goe_directed",
+    dashboard:
+      "Working towards trials, a rep side or college? GOE Directed adds a 30-minute call with Hesh every fortnight, plus guidance on trials, recruitment and game tape.",
+    report: "Want Hesh to go through a block like this with you every fortnight? That's part of GOE Directed.",
   },
 };
 

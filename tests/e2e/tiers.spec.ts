@@ -119,3 +119,49 @@ test("the end-of-block report is closed on the free profile – page and PDF", a
   await setPlan(browser, /^Mia Chen/, "self_directed", "Self-directed");
   expect((await page.request.get(pdfHref)).status()).toBe(200);
 });
+
+test("free players get a quiet nudge towards Self-directed, which they can hide", async ({ page }) => {
+  await login(page, "tom@goe.test");
+  const nudge = page.getByRole("complementary", { name: "Plan suggestion" });
+  await expect(nudge).toContainText("Self-directed adds a weekly schedule");
+  await nudge.getByRole("link", { name: "See plans" }).click();
+  await expect(page.getByRole("region", { name: "Self-directed" }).getByText("Next step up")).toBeVisible();
+
+  await page.goto("/athlete");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
+});
+
+test("Self-directed players see their end-of-block call with Hesh, and a nudge towards GOE Directed", async ({ page }) => {
+  await login(page, "mia@goe.test");
+  // Mia's block ends within a week.
+  const call = page.getByRole("region", { name: "End-of-block call" });
+  await expect(call.getByRole("heading", { name: "Your end-of-block call with Hesh is coming up" })).toBeVisible();
+  await expect(call).toContainText("20-minute call with Hesh");
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toContainText("GOE Directed adds a 30-minute call with Hesh every fortnight");
+
+  await call.getByRole("link", { name: "See your report so far" }).click();
+  await expect(page.getByText("Bring this report to your 20-minute end-of-block call with Hesh.")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toContainText("That's part of GOE Directed.");
+
+  await page.goto("/athlete/plan");
+  await expect(page.getByRole("region", { name: "Self-directed" })).toContainText("20-minute call with Hesh after each block");
+  await expect(page.getByRole("region", { name: "GOE Directed" }).getByText("Next step up")).toBeVisible();
+});
+
+test("GOE Directed players get no nudges, and the coach sees who's due an end-of-block call", async ({ page, browser }) => {
+  await login(page, "jordan@goe.test");
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "End-of-block call" })).toHaveCount(0);
+  await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
+  await expect(page.getByText("Hesh goes through this with you in your fortnightly calls.")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
+
+  await asCoach(browser, async (coach) => {
+    const card = coach.getByRole("region", { name: "End-of-block calls" });
+    await expect(card.getByRole("link", { name: /Mia Chen/ })).toContainText("Return to play");
+    await expect(card.getByRole("link", { name: /Jordan Ellis/ })).toHaveCount(0);
+  });
+});
