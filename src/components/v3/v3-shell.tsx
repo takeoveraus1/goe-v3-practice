@@ -50,11 +50,13 @@ export function V3Shell({ user, nav, homeHref, children }: { user: SessionUser; 
           <SidebarNav items={nav} />
         </div>
         <div className="flex items-center gap-3 border-t border-line px-2 pt-4">
-          <Avatar name={user.name} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-ink">{user.name}</p>
-            <p className="text-xs capitalize text-ink-3">{user.role}</p>
-          </div>
+          <Link href={`${homeHref}/account`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:opacity-80" aria-label="Your account">
+            <Avatar name={user.name} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+              <p className="text-xs text-ink-3">{user.role === "coach" ? "Coach" : "Athlete"} · Account</p>
+            </div>
+          </Link>
           <LogoutButton />
         </div>
       </aside>
@@ -66,7 +68,9 @@ export function V3Shell({ user, nav, homeHref, children }: { user: SessionUser; 
           <V3Pill short />
         </Link>
         <div className="flex items-center gap-2">
-          <Avatar name={user.name} className="size-8 text-xs" />
+          <Link href={`${homeHref}/account`} aria-label="Your account" className="rounded-full hover:opacity-80">
+            <Avatar name={user.name} className="size-8 text-xs" />
+          </Link>
           <LogoutButton />
         </div>
       </header>

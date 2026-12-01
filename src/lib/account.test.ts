@@ -1,0 +1,72 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+/** Deleting accounts, against a throwaway database loaded with the demo data. */
+
+vi.mock("server-only", () => ({}));
+
+const dir = mkdtempSync(join(tmpdir(), "goe-account-"));
+process.env.DATABASE_URL = `file:${dir}/test.db`;
+process.env.SESSION_SECRET = "unit-test-secret-unit-test-secret-0000";
+
+const { db } = await import("@/db");
+const { migrate } = await import("drizzle-orm/libsql/migrator");
+const { seedDemoData } = await import("@/db/demo-data");
+const { deleteAccount } = await import("./account");
+
+const ATHLETE_TABLES = [
+  ["athlete_profiles", "user_id"],
+  ["v3_profiles", "athlete_id"],
+  ["v3_blocks", "athlete_id"],
+  ["v3_check_ins", "athlete_id"],
+  ["v3_goals", "athlete_id"],
+  ["v3_milestones", "athlete_id"],
+  ["v3_sessions", "athlete_id"],
+  ["v3_notifications", "athlete_id"],
+] as const;
+
+async function count(sql: string, ...args: string[]): Promise<number> {
+  return Number((await db.$client.execute({ sql, args })).rows[0][0]);
+}
+const idOf = async (email: string) => String((await db.$client.execute({ sql: "select id from users where email = ?", args: [email] })).rows[0]?.[0] ?? "");
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "./drizzle" });
+  await seedDemoData("2026-12-01");
+}, 60_000);
+
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+describe("deleteAccount", () => {
+  it("removes a player and everything of theirs, and nobody else's", async () => {
+    const jordan = await idOf("jordan@goe.test");
+    const mia = await idOf("mia@goe.test");
+    expect(await count("select count(*) from v3_sessions where athlete_id = ?", jordan)).toBeGreaterThan(0);
+    const miaBefore = await count("select count(*) from v3_sessions where athlete_id = ?", mia);
+
+    await deleteAccount(jordan);
+
+    expect(await count("select count(*) from users where id = ?", jordan)).toBe(0);
+    for (const [table, column] of ATHLETE_TABLES) expect(await count(`select count(*) from ${table} where ${column} = ?`, jordan), table).toBe(0);
+    // Nothing left hanging off the deleted rows.
+    expect(await count("select count(*) from v3_categories where block_id not in (select id from v3_blocks)")).toBe(0);
+    expect(await count("select count(*) from v3_check_in_trends where check_in_id not in (select id from v3_check_ins)")).toBe(0);
+    expect(await count("select count(*) from v3_goal_steps where goal_id not in (select id from v3_goals)")).toBe(0);
+    expect(await count("select count(*) from v3_session_logs where session_id not in (select id from v3_sessions)")).toBe(0);
+    expect(await count("select count(*) from v3_session_hours where session_id not in (select id from v3_sessions)")).toBe(0);
+    // Mia is untouched.
+    expect(await count("select count(*) from v3_sessions where athlete_id = ?", mia)).toBe(miaBefore);
+  });
+
+  it("deleting a coach keeps their players, just unlinked", async () => {
+    const coach = await idOf("coach@goe.test");
+    const mia = await idOf("mia@goe.test");
+    await deleteAccount(coach);
+    expect(await count("select count(*) from users where id = ?", coach)).toBe(0);
+    expect(await count("select count(*) from users where id = ?", mia)).toBe(1);
+    expect(await count("select count(*) from athlete_profiles where coach_id is not null")).toBe(0);
+    expect(await count("select count(*) from athlete_profiles where user_id = ?", mia)).toBe(1);
+  });
+});
