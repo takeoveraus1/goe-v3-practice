@@ -6,7 +6,22 @@ import { toggleV3Step } from "@/app/actions/v3";
 import { cn } from "@/lib/cn";
 
 /** One action step with a tick box that saves straight away. */
-export function StepToggle({ stepId, number, text, done, canEdit }: { stepId: string; number: number; text: string; done: boolean; canEdit: boolean }) {
+export function StepToggle({
+  stepId,
+  number,
+  text,
+  done,
+  canEdit,
+  due,
+}: {
+  stepId: string;
+  number: number;
+  text: string;
+  done: boolean;
+  canEdit: boolean;
+  /** Already worded, e.g. "Due Fri 12 Dec" or "Overdue · was due 28 Nov". */
+  due?: { label: string; overdue: boolean } | null;
+}) {
   const [optimisticDone, setOptimisticDone] = useOptimistic(done);
   const [pending, startTransition] = useTransition();
 
@@ -51,7 +66,10 @@ export function StepToggle({ stepId, number, text, done, canEdit }: { stepId: st
       ) : (
         <span className="mt-px">{box}</span>
       )}
-      <span className={cn("text-sm leading-snug", optimisticDone ? "text-ink-3 line-through decoration-ink-3/60" : "text-ink")}>{text}</span>
+      <span className="min-w-0 text-sm leading-snug">
+        <span className={optimisticDone ? "text-ink-3 line-through decoration-ink-3/60" : "text-ink"}>{text}</span>
+        {due && !optimisticDone ? <span className={cn("mt-0.5 block text-xs", due.overdue ? "font-medium text-bad" : "text-ink-3")}>{due.label}</span> : null}
+      </span>
     </li>
   );
 }

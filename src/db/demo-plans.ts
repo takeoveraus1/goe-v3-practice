@@ -8,7 +8,7 @@
  */
 import { eq, inArray } from "drizzle-orm";
 import type { V3Trend } from "../config/v3";
-import { addDays } from "../lib/dates";
+import { addDays, startOfWeek } from "../lib/dates";
 import { db } from "./index";
 import {
   users,
@@ -78,7 +78,7 @@ async function block(opts: {
   startDate: string;
   endDate: string;
   reviewPoints: V3ReviewPoint[];
-  categories: Array<[name: string, detail: string]>;
+  categories: Array<[name: string, detail: string, targetHours?: number]>;
   notes?: string;
 }) {
   const id = crypto.randomUUID();
@@ -94,7 +94,9 @@ async function block(opts: {
     createdAt: at(addDays(opts.startDate, -3)),
   });
   const categoryIds = opts.categories.map(() => crypto.randomUUID());
-  await db.insert(v3Categories).values(opts.categories.map(([name, detail], position) => ({ id: categoryIds[position], blockId: id, position, name, detail })));
+  await db
+    .insert(v3Categories)
+    .values(opts.categories.map(([name, detail, targetHours], position) => ({ id: categoryIds[position], blockId: id, position, name, detail, targetHours: targetHours ?? null })));
   return { id, categoryIds };
 }
 
@@ -123,16 +125,27 @@ async function checkIn(opts: {
   await db.insert(v3CheckInTrends).values(opts.trends.map(([trend, note], i) => ({ checkInId: id, categoryId: opts.categoryIds[i], trend, note })));
 }
 
-async function goal(athleteId: string, horizon: "pressing" | "long_term", title: string, detail: string | null, targetDate: string, steps: Array<[string, string | null]>) {
+async function goal(
+  athleteId: string,
+  horizon: "pressing" | "long_term",
+  title: string,
+  detail: string | null,
+  targetDate: string,
+  steps: Array<[text: string, doneOn: string | null, dueDate: string | null]>,
+) {
   const id = crypto.randomUUID();
   await db.insert(v3Goals).values({ id, athleteId, horizon, title, detail, targetDate });
-  await db.insert(v3GoalSteps).values(steps.map(([text, doneOn], position) => ({ goalId: id, position, text, doneAt: doneOn ? at(doneOn, 18) : null })));
+  await db
+    .insert(v3GoalSteps)
+    .values(steps.map(([text, doneOn, dueDate], position) => ({ goalId: id, position, text, dueDate, doneAt: doneOn ? at(doneOn, 18) : null })));
 }
 
 /** Loads the demo plans for whichever demo athletes exist. Returns false if none do. */
 export async function seedDemoPlans(today: string): Promise<boolean> {
   const daysAgo = (n: number) => addDays(today, -n);
   const inDays = (n: number) => addDays(today, n);
+  // Blocks run Monday–Sunday: anchor everything to this week's Monday.
+  const monday = startOfWeek(today);
   const demo = await db.query.users.findMany({
     columns: { id: true, email: true },
     where: inArray(users.email, ["jordan@goe.test", "mia@goe.test"]),
@@ -154,7 +167,8 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
     });
 
     // Off-season base – finished.
-    const offStart = daysAgo(58);
+    const preStart = addDays(monday, -14); // pre-season: week 3 is this week
+    const offStart = addDays(preStart, -42);
     const off = await block({
       athleteId: jordan,
       name: "Off-season base",
@@ -165,9 +179,9 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
         { date: addDays(offStart, 41), label: "End-of-block review" },
       ],
       categories: [
-        ["Left-hand finishing", "Both feet, both hands, every rep. Track makes in the Mikan series."],
-        ["Conditioning base", "Three runs a week. 2 km under 7:30 by the end."],
-        ["Pull-up consistency", "Balance on the hop, same release every time."],
+        ["Left-hand finishing", "Both feet, both hands, every rep. Track makes in the Mikan series.", 5],
+        ["Conditioning base", "Three runs a week. 2 km under 7:30 by the end.", 6],
+        ["Pull-up consistency", "Balance on the hop, same release every time.", 4],
       ],
     });
     const offWeeks: Array<[V3Trend, V3Trend, V3Trend]> = [
@@ -192,7 +206,6 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
     }
 
     // Pre-season – current, week 3 open.
-    const preStart = daysAgo(16);
     const pre = await block({
       athleteId: jordan,
       name: "Pre-season: run the team",
@@ -203,10 +216,10 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
         { date: addDays(preStart, 27), label: "End-of-block review" },
       ],
       categories: [
-        ["Ball security under pressure", "Zero turnovers against full-court pressure. Eyes up, pound dribble."],
-        ["Communication – calling every screen", "Early and loud. Be the voice on defence."],
-        ["Catch & shoot rhythm", "Feet set before the catch. Track makes out of 100 in the 5-spot test."],
-        ["Conditioning for 30+ minutes", "Legs still under me in the fourth quarter."],
+        ["Ball security under pressure", "Zero turnovers against full-court pressure. Eyes up, pound dribble.", 6],
+        ["Communication – calling every screen", "Early and loud. Be the voice on defence.", 5],
+        ["Catch & shoot rhythm", "Feet set before the catch. Track makes out of 100 in the 5-spot test.", 4],
+        ["Conditioning for 30+ minutes", "Legs still under me in the fourth quarter.", 5],
       ],
       notes: "Coach's brief: take care of the ball and run the team. Scoring comes second this block.",
     });
@@ -252,25 +265,26 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
         { date: addDays(trialsStart, 41), label: "Pre-trials review" },
       ],
       categories: [
-        ["Pick & roll reads", "Hit the roller or the skip – make the second defender commit."],
-        ["Defensive pressure on the ball", "Pick up full court for a whole quarter."],
-        ["Shot selection late in games", "Last 5 minutes: only shots I'd take in the first 5."],
+        ["Pick & roll reads", "Hit the roller or the skip – make the second defender commit.", 6],
+        ["Defensive pressure on the ball", "Pick up full court for a whole quarter.", 4],
+        ["Shot selection late in games", "Last 5 minutes: only shots I'd take in the first 5.", 3],
       ],
     });
 
+    const preEnd = addDays(preStart, 27);
     await goal(jordan, "pressing", "Earn a starting spot in the NBL1 East rotation by round 1", "Coach wants a guard who takes care of the ball and talks. That's the gap.", inDays(130), [
-      ["Zero turnovers vs full-court press in 3 straight sessions", daysAgo(5)],
-      ["Call every ball screen in the Tuesday shell drill", daysAgo(9)],
-      ["Weekly film with Sam – 2 good and 2 bad decisions", null],
-      ["Hit 60/100 in the 5-spot catch-and-shoot test", null],
-      ["Play 30+ minutes in the last pre-season game without fading", null],
+      ["Zero turnovers vs full-court press in 3 straight sessions", daysAgo(5), daysAgo(3)],
+      ["Call every ball screen in the Tuesday shell drill", daysAgo(9), daysAgo(7)],
+      ["Weekly film with Hesh – 2 good and 2 bad decisions", null, inDays(3)],
+      ["Hit 60/100 in the 5-spot catch-and-shoot test", null, preEnd],
+      ["Play 30+ minutes in the last pre-season game without fading", null, preEnd],
     ]);
     await goal(jordan, "long_term", "Earn a college roster spot for the 2027 season", "US college or a strong pathway program.", inDays(290), [
-      ["Build a highlight reel from NBL1 games (10 clips)", null],
-      ["Shortlist 15 programs that fit my game and grades", daysAgo(30)],
-      ["Email 5 coaches with my reel and schedule", null],
-      ["Book and sit the SAT", null],
-      ["Attend a showcase camp", null],
+      ["Build a highlight reel from NBL1 games (10 clips)", null, daysAgo(2)],
+      ["Shortlist 15 programs that fit my game and grades", daysAgo(30), daysAgo(28)],
+      ["Email 5 coaches with my reel and schedule", null, inDays(45)],
+      ["Book and sit the SAT", null, inDays(120)],
+      ["Attend a showcase camp", null, inDays(200)],
     ]);
     await db.insert(v3Milestones).values([
       { athleteId: jordan, date: inDays(86), title: "State U20 trials", detail: "Two-day selection camp" },
@@ -293,7 +307,7 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
       updatedAt: at(daysAgo(21)),
       updatedBy: mia,
     });
-    const rtpStart = daysAgo(20);
+    const rtpStart = addDays(monday, -21); // return to play: in its last week
     const rtp = await block({
       athleteId: mia,
       name: "Return to play",
@@ -305,9 +319,9 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
         { date: addDays(rtpStart, 27), label: "End-of-block review" },
       ],
       categories: [
-        ["Ankle strength & landing", "Single-leg hops and landings with the physio program, 4× a week."],
-        ["Attacking closeouts", "One hard dribble, get two feet in the paint."],
-        ["On-ball defence confidence", "Trust the ankle when I slide – no protecting it."],
+        ["Ankle strength & landing", "Single-leg hops and landings with the physio program, 4× a week.", 5],
+        ["Attacking closeouts", "One hard dribble, get two feet in the paint.", 5],
+        ["On-ball defence confidence", "Trust the ankle when I slide – no protecting it.", 5],
       ],
     });
     const miaWeeks: Array<{ notes: string; trends: Array<[V3Trend, string | null]>; feedback?: string }> = [
@@ -344,7 +358,7 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
         blockId: rtp.id,
         categoryIds: rtp.categoryIds,
         week: i + 1,
-        date: i === 2 ? daysAgo(1) : addDays(rtpStart, i * 7 + 6),
+        date: addDays(rtpStart, i * 7 + 6),
         notes: w.notes,
         trends: w.trends,
         feedback: w.feedback,
@@ -358,21 +372,21 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
       endDate: addDays(champStart, 34),
       reviewPoints: [{ date: addDays(champStart, 34), label: "End-of-block review" }],
       categories: [
-        ["Catch & shoot from the corners", "Feet set, same release. 40% in game-speed drills."],
-        ["Taking the toughest matchup", "Ask for their best wing every game."],
-        ["Ankle maintenance", "Keep the physio program going 3× a week."],
+        ["Catch & shoot from the corners", "Feet set, same release. 40% in game-speed drills.", 4],
+        ["Taking the toughest matchup", "Ask for their best wing every game.", 4],
+        ["Ankle maintenance", "Keep the physio program going 3× a week.", 3],
       ],
     });
     await goal(mia, "pressing", "Back to full minutes by the first U18 Championship game", "Without thinking about the ankle.", inDays(45), [
-      ["Physio sign-off on single-leg hop tests", daysAgo(10)],
-      ["Back to full-contact training 3× a week", daysAgo(6)],
-      ["20 minutes in a practice game, no pain the next morning", null],
-      ["Full minutes in the last scrimmage before the championship", null],
+      ["Physio sign-off on single-leg hop tests", daysAgo(10), daysAgo(8)],
+      ["Back to full-contact training 3× a week", daysAgo(6), daysAgo(5)],
+      ["20 minutes in a practice game, no pain the next morning", null, addDays(rtpStart, 27)],
+      ["Full minutes in the last scrimmage before the championship", null, inDays(40)],
     ]);
     await goal(mia, "long_term", "Make the U18 national squad", null, inDays(250), [
-      ["Get back to my pre-injury defensive level", null],
-      ["Shoot 38% from three in championship games", null],
-      ["Make the state team for nationals", null],
+      ["Get back to my pre-injury defensive level", null, inDays(60)],
+      ["Shoot 38% from three in championship games", null, inDays(90)],
+      ["Make the state team for nationals", null, inDays(120)],
     ]);
     await db.insert(v3Milestones).values([
       { athleteId: mia, date: inDays(45), title: "U18 Championship – game 1", detail: null },

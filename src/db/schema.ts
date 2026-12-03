@@ -118,6 +118,8 @@ export const v3Categories = sqliteTable(
     name: text("name").notNull(),
     /** What it looks like when it's going well / cues. */
     detail: text("detail"),
+    /** Hours to put into this focus area over the block (optional), e.g. 3. */
+    targetHours: real("target_hours"),
   },
   (t) => [index("v3_categories_block_idx").on(t.blockId, t.position)],
 );
@@ -194,6 +196,8 @@ export const v3GoalSteps = sqliteTable(
       .references(() => v3Goals.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     text: text("text").notNull(),
+    /** YYYY-MM-DD the step is due (optional). */
+    dueDate: text("due_date"),
     /** Epoch ms when ticked off; null while still to do. */
     doneAt: integer("done_at", { mode: "number" }),
   },

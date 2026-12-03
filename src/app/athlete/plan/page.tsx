@@ -48,10 +48,11 @@ export default async function MyPlanPage() {
         <p className="mt-1">
           {coach ? (
             <>
-              Talk to <span className="font-medium text-ink">{coach.name}</span> – they can change it for you.
+              Just ask <span className="font-medium text-ink">{coach.name}</span> – your plan can be changed straight away, and the new features turn on as
+              soon as it is.
             </>
           ) : (
-            "Talk to Hesh. Link your coach first (on your dashboard) so they can change it for you."
+            "Link your coach first (on your dashboard), then ask them to change it – the new features turn on straight away."
           )}
         </p>
         <p className="mt-2 text-xs text-ink-3">Payments aren&apos;t set up in this practice app yet, so nobody is charged.</p>

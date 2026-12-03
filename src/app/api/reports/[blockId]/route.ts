@@ -2,8 +2,7 @@ import { authorizeAthleteAccess } from "@/lib/auth/dal";
 import { blockOwner, getBlockReport, reportFileName } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
 import { viewerFeatures } from "@/lib/tiers";
-import { localNow } from "@/lib/schedule/time";
-import { viewerTimeZone } from "@/lib/today";
+import { viewerNow, viewerTimeZone } from "@/lib/today";
 
 /** The end-of-block report as a PDF download. For the player and their coach only. */
 export async function GET(_request: Request, { params }: RouteContext<"/api/reports/[blockId]">) {
@@ -14,8 +13,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/repo
   if (!athleteId || !viewer) return new Response("Not found", { status: 404 });
   if (!(await viewerFeatures(viewer, athleteId)).has("reports")) return new Response("The end-of-block report isn't part of this plan.", { status: 403 });
 
-  const zone = await viewerTimeZone();
-  const report = await getBlockReport(blockId, localNow(zone), zone);
+  const report = await getBlockReport(blockId, await viewerNow(), await viewerTimeZone());
   if (!report) return new Response("Not found", { status: 404 });
 
   const pdf = await renderReportPdf(report);

@@ -1,9 +1,21 @@
 /**
  * Pure date logic for V3 training blocks. A block runs from its start date to
- * its end date inclusive; week 1 is the first seven days, and the last week can
- * be short. Each block week gets one check-in, due on that week's last day.
+ * its end date inclusive; week 1 is the first seven days. Blocks run Monday to
+ * Sunday, in whole weeks, so block weeks line up with the weekly planner. Each
+ * block week gets one check-in, due on its Sunday.
  */
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, daysBetween, startOfWeek, weekdayIndex } from "@/lib/dates";
+
+/** A block that starts in the week of `start` (snapped to that Monday) and runs `weeks` whole weeks, Monday–Sunday. */
+export function blockDatesFor(start: string, weeks: number): V3BlockDates {
+  const startDate = startOfWeek(start);
+  return { startDate, endDate: addDays(startDate, weeks * 7 - 1) };
+}
+
+/** True for a block that starts on a Monday and finishes on a Sunday. */
+export function isWeekAligned(block: V3BlockDates): boolean {
+  return weekdayIndex(block.startDate) === 0 && weekdayIndex(block.endDate) === 6;
+}
 
 export type V3BlockPhase = "upcoming" | "current" | "past";
 

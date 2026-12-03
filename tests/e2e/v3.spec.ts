@@ -76,35 +76,47 @@ test("athlete's weekly check-in rates every focus area and has a journal", async
 
 test("athlete ticks off an action step on the dashboard, and editing the steps keeps the tick", async ({ page }) => {
   await v3Login(page, "jordan@goe.test");
-  const step = page.getByRole("checkbox", { name: /Step 3: Weekly film with Sam/ });
+  const step = page.getByRole("checkbox", { name: /Step 3: Weekly film with Hesh/ });
   await expect(step).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByText("Due", { exact: false }).first()).toBeVisible();
   await step.click();
   await expect(page.getByText("3/5 done")).toBeVisible();
+  // Done steps fold away under "Show done".
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with Sam/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByText("Show done (3)").click();
+  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with Hesh/ })).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/athlete/goals");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByLabel("Step 3 due date").first()).not.toHaveValue("");
   await page.getByRole("button", { name: "Save goals" }).click();
   await expect(page.getByText("Action Steps saved.")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with Sam/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByText("Show done (3)").click();
+  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with Hesh/ })).toHaveAttribute("aria-checked", "true");
 });
 
-test("block dates can't overlap another block or run too long", async ({ page }) => {
+test("action steps show when they're due, and late ones say overdue", async ({ page }) => {
+  await v3Login(page, "jordan@goe.test");
+  await expect(page.getByText("Overdue · was due", { exact: false })).toBeVisible();
+  await expect(page.getByText(/^Show done \(\d+\)$/).first()).toBeVisible();
+});
+
+test("blocks run Monday to Sunday, in whole weeks, and can't overlap", async ({ page }) => {
   // The demo's current block runs through today.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
   await v3Login(page, "jordan@goe.test");
   await page.goto("/athlete/blocks/new");
+  await expect(page.getByLabel("Length")).toHaveValue("4");
   await page.getByLabel("Block name").fill("Clashing block");
-  await page.getByLabel("Starts").fill(today);
-  await page.getByLabel("Finishes").fill(today);
+  await page.getByLabel("First week (starts on the Monday)").fill(today);
   await page.getByRole("button", { name: "Create block" }).click();
   await expect(page.getByText(/Overlaps "Pre-season: run the team"/)).toBeVisible();
 
-  await page.getByLabel("Starts").fill("2030-01-01");
-  await page.getByLabel("Finishes").fill("2031-01-01");
-  await page.getByRole("button", { name: "Create block" }).click();
-  await expect(page.getByText("Keep a block to 26 weeks or less.")).toBeVisible();
+  // Any day snaps to that week's Monday, and the block ends on a Sunday.
+  await page.getByLabel("First week (starts on the Monday)").fill("2030-01-03"); // a Thursday
+  await expect(page.getByLabel("First week (starts on the Monday)")).toHaveValue("2029-12-31");
+  await page.getByLabel("Length").selectOption("2");
+  await expect(page.getByText("Mon, 31 Dec → Sun, 13 Jan", { exact: false })).toBeVisible();
   await expect(page).toHaveURL(/\/athlete\/blocks\/new/);
 });
 

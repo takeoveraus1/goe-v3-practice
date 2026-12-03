@@ -18,6 +18,7 @@ import {
   V3_MAX_MILESTONES,
   V3_MAX_REVIEW_POINTS,
   V3_MAX_STEPS,
+  V3_MAX_TARGET_HOURS,
   V3_TRENDS,
   type V3GoalHorizon,
   type V3Trend,
@@ -38,7 +39,7 @@ import { authorizeAthleteAccess, requireAthlete, requireCoach, type SessionUser 
 import { formatDate, isIsoDate } from "@/lib/dates";
 import { invalid, type FormState } from "@/lib/form-state";
 import { today } from "@/lib/today";
-import { rangesOverlap, v3BlockLengthDays, v3StartedWeeks } from "@/lib/v3/blocks";
+import { blockDatesFor, rangesOverlap, v3BlockLengthDays, v3StartedWeeks } from "@/lib/v3/blocks";
 import { optionalText } from "@/lib/validation";
 import { v3PlanPath } from "@/lib/v3/paths";
 import { featureBlocked } from "@/lib/tiers";
@@ -117,8 +118,12 @@ const blockSchema = z.object({
   athleteId: z.string().min(1),
   blockId: z.string().optional().transform((v) => v || null),
   name: z.string().trim().min(1, "Give the block a name.").max(80, "Keep the name under 80 characters."),
-  startDate: z.string().refine(isIsoDate, "Choose a start date."),
-  endDate: z.string().refine(isIsoDate, "Choose a finish date."),
+  startDate: z.string().refine(isIsoDate, "Choose the week it starts."),
+  weeks: z.coerce
+    .number({ message: "Choose how many weeks." })
+    .int("Choose how many weeks.")
+    .min(1, "Choose how many weeks.")
+    .max(V3_BLOCK_MAX_WEEKS, `Keep a block to ${V3_BLOCK_MAX_WEEKS} weeks or less.`),
   notes: optionalText(1000),
 });
 
@@ -128,24 +133,28 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
     blockId: formData.get("blockId") ?? undefined,
     name: formData.get("name") ?? "",
     startDate: formData.get("startDate") ?? "",
-    endDate: formData.get("endDate") ?? "",
+    weeks: formData.get("weeks") ?? "",
     notes: formData.get("notes") ?? undefined,
   });
   if (!parsed.success) return invalid(parsed.error);
-  const { athleteId, blockId, name, startDate, endDate, notes } = parsed.data;
+  const { athleteId, blockId, name, notes } = parsed.data;
+  // Blocks run Monday–Sunday in whole weeks, so they line up with the weekly planner.
+  const { startDate, endDate } = blockDatesFor(parsed.data.startDate, parsed.data.weeks);
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
 
   const fieldErrors: Record<string, string> = {};
-  if (endDate < startDate) fieldErrors.endDate = "The block has to finish on or after its start date.";
-  else if (v3BlockLengthDays({ startDate, endDate }) > V3_BLOCK_MAX_WEEKS * 7) fieldErrors.endDate = `Keep a block to ${V3_BLOCK_MAX_WEEKS} weeks or less.`;
 
-  // Categories: open-ended, 1–4.
-  const categoryRows = indexedRows(formData, "category", ["id", "name", "detail"] as const);
+  // Categories: open-ended, 1–4, each with an optional hours target for the block.
+  const categoryRows = indexedRows(formData, "category", ["id", "name", "detail", "target"] as const);
   for (const row of categoryRows) {
     if (!row.values.name) fieldErrors[`category.${row.index}.name`] = "Name this focus area, or clear the row.";
     else if (row.values.name.length > 80) fieldErrors[`category.${row.index}.name`] = "Keep it under 80 characters.";
     if (row.values.detail.length > 500) fieldErrors[`category.${row.index}.detail`] = "Keep it under 500 characters.";
+    const target = row.values.target === "" ? null : Number(row.values.target);
+    if (target !== null && (!Number.isFinite(target) || target <= 0 || target > V3_MAX_TARGET_HOURS)) {
+      fieldErrors[`category.${row.index}.target`] = `Between 0.25 and ${V3_MAX_TARGET_HOURS} hours, or leave it empty.`;
+    }
   }
   if (categoryRows.length === 0) fieldErrors.categories = "Add at least one focus area to work on.";
   if (categoryRows.length > V3_MAX_CATEGORIES) fieldErrors.categories = `Up to ${V3_MAX_CATEGORIES} focus areas per block.`;
@@ -156,7 +165,7 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
   for (const row of reviewRows) {
     const key = `review.${row.index}`;
     if (!isIsoDate(row.values.date)) fieldErrors[`${key}.date`] = "Choose a date.";
-    else if (!fieldErrors.endDate && (row.values.date < startDate || row.values.date > endDate)) {
+    else if (row.values.date < startDate || row.values.date > endDate) {
       fieldErrors[`${key}.date`] = "Review points fall inside the block.";
     }
     if (row.values.label.length > 60) fieldErrors[`${key}.label`] = "Keep it under 60 characters.";
@@ -171,7 +180,7 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
     if (!existing) return { error: "That block no longer exists." };
   }
 
-  if (!fieldErrors.endDate && !fieldErrors.startDate) {
+  if (!fieldErrors.startDate) {
     const others = await db.query.v3Blocks.findMany({
       columns: { name: true, startDate: true, endDate: true },
       where: blockId ? and(eq(v3Blocks.athleteId, athleteId), ne(v3Blocks.id, blockId)) : eq(v3Blocks.athleteId, athleteId),
@@ -203,7 +212,8 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
     const current = await tx.query.v3Categories.findMany({ columns: { id: true }, where: eq(v3Categories.blockId, id) });
     const keep = new Set<string>();
     for (const [position, row] of categoryRows.entries()) {
-      const values = { name: row.values.name, detail: row.values.detail || null, position };
+      const target = row.values.target === "" ? null : Math.round(Number(row.values.target) * 4) / 4;
+      const values = { name: row.values.name, detail: row.values.detail || null, targetHours: target, position };
       if (row.values.id && current.some((c) => c.id === row.values.id)) {
         keep.add(row.values.id);
         await tx.update(v3Categories).set(values).where(eq(v3Categories.id, row.values.id));
@@ -264,7 +274,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
     const title = str(formData, `${key}.title`);
     const detail = str(formData, `${key}.detail`);
     const targetDate = str(formData, `${key}.targetDate`);
-    const steps = indexedRows(formData, `${key}.step`, ["id", "text"] as const);
+    const steps = indexedRows(formData, `${key}.step`, ["id", "text", "due"] as const);
     if (title.length > 120) fieldErrors[`${key}.title`] = "Keep the goal under 120 characters.";
     if (detail.length > 1000) fieldErrors[`${key}.detail`] = "Keep this under 1000 characters.";
     if (targetDate && !isIsoDate(targetDate)) fieldErrors[`${key}.targetDate`] = "Choose a valid date.";
@@ -273,6 +283,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
     for (const s of steps) {
       if (s.values.text.length > 200) fieldErrors[`${key}.step.${s.index}.text`] = "Keep each step under 200 characters.";
       if (!s.values.text) fieldErrors[`${key}.step.${s.index}.text`] = "Write the step, or remove it.";
+      if (s.values.due && !isIsoDate(s.values.due)) fieldErrors[`${key}.step.${s.index}.due`] = "Choose a valid date.";
     }
     return { horizon: key as V3GoalHorizon, title, detail: detail || null, targetDate: targetDate || null, steps };
   });
@@ -310,7 +321,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
           goal.steps.map((s, position) => {
             // Ticks are tracked on the dashboard; editing the list keeps each step's tick.
             const before = existing?.steps.find((p) => p.id === s.values.id);
-            return { goalId: goalId!, position, text: s.values.text, doneAt: before?.doneAt ?? null };
+            return { goalId: goalId!, position, text: s.values.text, dueDate: s.values.due || null, doneAt: before?.doneAt ?? null };
           }),
         );
       }

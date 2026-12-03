@@ -136,12 +136,17 @@ function GettingStarted({ plan, base }: { plan: V3Plan; base: string }) {
   );
 }
 
-function IdentitySection({ plan, base }: { plan: V3Plan; base: string }) {
+function IdentitySection({ plan, base, you }: { plan: V3Plan; base: string; you: boolean }) {
   const p = plan.profile;
   const primary = v3ArchetypeName(p?.primaryArchetype);
   const secondary = v3ArchetypeName(p?.secondaryArchetype);
   return (
-    <Section id="identity" title="Identity & Archetype" description="Who the player is, and where they're at right now." action={<EditLink href={`${base}/profile`} />}>
+    <Section
+      id="identity"
+      title="Identity & Archetype"
+      description={you ? "Who you are as a player, and where you're at right now." : "Who the player is, and where they're at right now."}
+      action={<EditLink href={`${base}/profile`} />}
+    >
       {primary || (p && p.contexts.length) ? (
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
@@ -185,6 +190,13 @@ const PHASE_BADGE = {
   upcoming: { tone: "neutral", label: "Upcoming" },
   past: { tone: "neutral", label: "Finished" },
 } as const;
+
+/** A block week that has finished (so a missing rating means it was missed). */
+function weekIsOver(progress: V3BlockView["progress"], week: number): boolean {
+  if (progress.phase === "past") return true;
+  if (progress.phase === "upcoming") return false;
+  return progress.currentWeek !== null && week < progress.currentWeek;
+}
 
 function TrainingBlockSection({ plan, today, base, viewerRole, features }: { plan: V3Plan; today: string; base: string; viewerRole: Role; features: ReadonlySet<Feature> }) {
   const showReports = features.has("reports");
@@ -270,17 +282,26 @@ function TrainingBlockSection({ plan, today, base, viewerRole, features }: { pla
                       <th scope="row" className="px-3 py-2.5 text-left font-medium">
                         {cat.name}
                       </th>
-                      {cat.weekly.map((w) => (
-                        <td key={w.week} className="px-1.5 py-2 text-center">
-                          <TrendMark trend={w.trend} current={w.week === progress.currentWeek} label={`${cat.name}, week ${w.week}: ${w.trend ? v3TrendName(w.trend) : "not rated yet"}`} />
-                        </td>
-                      ))}
+                      {cat.weekly.map((w) => {
+                        const missed = !w.trend && features.has("check_ins") && weekIsOver(progress, w.week);
+                        const current = w.week === progress.currentWeek;
+                        return (
+                          <td key={w.week} className="px-1.5 py-2 text-center">
+                            <TrendMark
+                              trend={w.trend}
+                              current={current}
+                              missed={missed}
+                              label={`${cat.name}, week ${w.week}: ${w.trend ? v3TrendName(w.trend) : missed ? "missed" : current ? "not rated yet" : "still to come"}`}
+                            />
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <TrendLegend />
+            <TrendLegend showGaps={features.has("check_ins")} />
           </div>
         ) : null}
 
@@ -350,7 +371,7 @@ function OtherBlocks({ blocks, base, showReports }: { blocks: V3BlockView[]; bas
   );
 }
 
-function RoadmapSection({ plan, today, base }: { plan: V3Plan; today: string; base: string }) {
+function RoadmapSection({ plan, today, base, you }: { plan: V3Plan; today: string; base: string; you: boolean }) {
   const p = plan.profile;
   const hasAim = Boolean(p?.aimTeam || p?.aimRole);
   const milestones = plan.milestones;
@@ -358,7 +379,11 @@ function RoadmapSection({ plan, today, base }: { plan: V3Plan; today: string; ba
     <Section
       id="roadmap"
       title="Player Roadmap"
-      description="Where the player is aiming to be in about three years: which team, and what role in that team."
+      description={
+        you
+          ? "Where you're aiming to be in about three years: which team, and what role in that team."
+          : "Where the player is aiming to be in about three years: which team, and what role in that team."
+      }
       action={<EditLink href={`${base}/roadmap`} />}
     >
       {hasAim ? (
@@ -406,7 +431,9 @@ function RoadmapSection({ plan, today, base }: { plan: V3Plan; today: string; ba
         </div>
       ) : (
         <Empty action={<ButtonLink href={`${base}/roadmap`} size="sm">Set the roadmap</ButtonLink>}>
-          Which team is the player aiming for in about three years, and what role in that team?
+          {you
+            ? "Which team are you aiming for in about three years, and what role in that team?"
+            : "Which team is the player aiming for in about three years, and what role in that team?"}
         </Empty>
       )}
     </Section>
@@ -437,11 +464,39 @@ function GoalSteps({ horizon, goal, today }: { horizon: (typeof V3_GOAL_HORIZONS
                   {done}/{total} done
                 </p>
               </div>
+              {/* Open steps first (with their due dates); finished ones fold away. */}
               <ol className="mt-3 space-y-2.5">
-                {goal.steps.map((s, i) => (
-                  <StepToggle key={s.id} stepId={s.id} number={i + 1} text={s.text} done={Boolean(s.doneAt)} canEdit />
-                ))}
+                {goal.steps.map((s, i) =>
+                  s.doneAt ? null : (
+                    <StepToggle
+                      key={s.id}
+                      stepId={s.id}
+                      number={i + 1}
+                      text={s.text}
+                      done={false}
+                      canEdit
+                      due={
+                        s.dueDate
+                          ? s.dueDate < today
+                            ? { label: `Overdue · was due ${day(s.dueDate)}`, overdue: true }
+                            : { label: `Due ${day(s.dueDate)} (${relativeDay(s.dueDate, today)})`, overdue: false }
+                          : null
+                      }
+                    />
+                  ),
+                )}
               </ol>
+              {done > 0 ? (
+                <details className="mt-3 group">
+                  <summary className="cursor-pointer list-none text-xs font-medium text-ink-3 hover:text-ink">
+                    <span className="group-open:hidden">Show done ({done})</span>
+                    <span className="hidden group-open:inline">Hide done</span>
+                  </summary>
+                  <ol className="mt-2 space-y-2.5">
+                    {goal.steps.map((s, i) => (s.doneAt ? <StepToggle key={s.id} stepId={s.id} number={i + 1} text={s.text} done canEdit /> : null))}
+                  </ol>
+                </details>
+              ) : null}
             </>
           ) : (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-3">
@@ -485,9 +540,9 @@ export function PlanView({ plan, today, base, viewerRole, features }: { plan: V3
   return (
     <div className="space-y-4">
       <GettingStarted plan={plan} base={base} />
-      <IdentitySection plan={plan} base={base} />
+      <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} />
       <TrainingBlockSection plan={plan} today={today} base={base} viewerRole={viewerRole} features={features} />
-      <RoadmapSection plan={plan} today={today} base={base} />
+      <RoadmapSection plan={plan} today={today} base={base} you={viewerRole === "athlete"} />
       <ActionStepsSection plan={plan} today={today} base={base} />
     </div>
   );

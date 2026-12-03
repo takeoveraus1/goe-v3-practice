@@ -10,7 +10,7 @@ import { V3_VERSION_LABEL, v3TrendName } from "@/config/v3";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import type { BlockReport } from "@/lib/report/data";
-import { DIRECTION_TEXT, type Direction, type RatingSummary } from "@/lib/report/summary";
+import { DIRECTION_TEXT, targetProgress, type Direction, type RatingSummary } from "@/lib/report/summary";
 import { formatHours } from "@/lib/schedule/time";
 
 const DIRECTION_TONE: Record<Direction, "good" | "neutral" | "bad"> = { up: "good", steady: "neutral", down: "bad" };
@@ -63,14 +63,20 @@ export function BlockReportView({
   pdfHref,
   note,
   footer,
+  viewer = "player",
 }: {
   report: BlockReport;
   backHref: string;
   pdfHref: string;
   note?: ReactNode;
   footer?: ReactNode;
+  /** The player reads "you"; the coach reads the player's name. */
+  viewer?: "player" | "coach";
 }) {
   const { block, sessions } = report;
+  const first = report.athlete.name.split(" ")[0];
+  const you = viewer === "player";
+  const withTargets = report.focusAreas.filter((a) => a.targetHours);
   const weeks = Array.from({ length: block.totalWeeks }, (_, i) => i + 1);
   const typesDone = (Object.keys(sessions.doneByType) as Array<keyof typeof sessions.doneByType>)
     .filter((t) => sessions.doneByType[t] > 0)
@@ -102,7 +108,15 @@ export function BlockReportView({
         </div>
       </div>
 
-      <ReportSection number={1} title="Focus areas: trends and hours" description="How each area was rated week by week, which way it went over the block, and the hours put into it.">
+      <ReportSection
+        number={1}
+        title="Focus areas: trends and hours"
+        description={
+          you
+            ? "How you rated each area week by week, which way it went over the block, and the hours you put in against your target."
+            : `How ${first} rated each area week by week, which way it went over the block, and the hours put in against the target.`
+        }
+      >
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat label="hours logged" value={hours(sessions.totalHours)} />
           <Stat label={`sessions done (of ${sessions.planned})`} value={sessions.done} />
@@ -143,12 +157,28 @@ export function BlockReportView({
                       {area.weekly.map((w) => (
                         <td key={w.week} className="px-1.5 py-2 text-center">
                           <div className="flex flex-col items-center gap-1">
-                            <TrendMark trend={w.trend} size="sm" label={`${area.name}, week ${w.week}: ${w.trend ? v3TrendName(w.trend) : "not rated"}`} />
+                            <TrendMark
+                              trend={w.trend}
+                              size="sm"
+                              missed={!w.trend && (block.phase === "past" || (block.currentWeek !== null && w.week < block.currentWeek))}
+                              current={w.week === block.currentWeek}
+                              label={`${area.name}, week ${w.week}: ${
+                                w.trend ? v3TrendName(w.trend) : block.phase === "past" || (block.currentWeek !== null && w.week < block.currentWeek) ? "missed" : "not rated yet"
+                              }`}
+                            />
                             <span className="text-[11px] text-ink-3 tabular">{hours(w.hours)}</span>
                           </div>
                         </td>
                       ))}
-                      <td className="px-3 py-2 text-right font-semibold tabular whitespace-nowrap">{hours(area.totalHours)}</td>
+                      <td className="px-3 py-2 text-right tabular whitespace-nowrap">
+                        <span className="font-semibold">{hours(area.totalHours)}</span>
+                        {area.targetHours ? (
+                          <>
+                            <span className="text-ink-3"> of {formatHours(area.targetHours)}</span>
+                            <span className="block text-[11px] text-ink-3">{targetProgress(area.totalHours, area.targetHours)!.percent}% of target</span>
+                          </>
+                        ) : null}
+                      </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {area.trends.overall ? <Badge tone={DIRECTION_TONE[area.trends.overall]}>{DIRECTION_TEXT[area.trends.overall]}</Badge> : <span className="text-xs text-ink-3">Not rated yet</span>}
                         {area.trends.rated ? (
@@ -162,14 +192,51 @@ export function BlockReportView({
                 </tbody>
               </table>
             </div>
-            <TrendLegend />
+            <TrendLegend showGaps />
+            {withTargets.length ? (
+              <div>
+                <h3 className="font-semibold">Time vs improvement</h3>
+                <p className="mt-0.5 text-sm text-ink-3">Hours against the target, next to which way each area went.</p>
+                <ul className="mt-3 space-y-3">
+                  {withTargets.map((area) => {
+                    const progress = targetProgress(area.totalHours, area.targetHours)!;
+                    return (
+                      <li key={area.id} className="grid gap-1.5 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4">
+                        <div>
+                          <p className="flex flex-wrap justify-between gap-x-3 text-sm">
+                            <span className="font-medium">{area.name}</span>
+                            <span className="text-ink-2 tabular">
+                              {hours(area.totalHours)} of {formatHours(area.targetHours!)} · {progress.percent}%
+                            </span>
+                          </p>
+                          <div className="mt-1 h-2 overflow-hidden rounded-full bg-accent-track" aria-hidden>
+                            <div className={cn("h-full rounded-full", progress.percent >= 100 ? "bg-good" : "bg-accent")} style={{ width: `${progress.fraction * 100}%` }} />
+                          </div>
+                        </div>
+                        {area.trends.overall ? (
+                          <Badge tone={DIRECTION_TONE[area.trends.overall]} className="justify-self-start">
+                            {DIRECTION_TEXT[area.trends.overall]}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-ink-3">Not rated yet</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
           </>
         ) : (
           <p className="text-sm text-ink-3">This block has no focus areas.</p>
         )}
       </ReportSection>
 
-      <ReportSection number={2} title="Goals and progress" description="The player's goals and how far through the action steps they are.">
+      <ReportSection
+        number={2}
+        title="Goals and progress"
+        description={you ? "Your goals and how far through the action steps you are." : `${first}'s goals and how far through the action steps they are.`}
+      >
         {report.aim ? (
           <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-2">
             <span className="text-ink-3">Aiming for: </span>
@@ -201,7 +268,14 @@ export function BlockReportView({
                     {goal.steps.map((step, i) => (
                       <li key={i} className="flex items-start gap-2 text-sm">
                         {step.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-good" aria-label="Done" /> : <Circle className="mt-0.5 size-4 shrink-0 text-ink-3" aria-label="To do" />}
-                        <span className={step.done ? "text-ink-2" : "text-ink"}>{step.text}</span>
+                        <span className={step.done ? "text-ink-2" : "text-ink"}>
+                          {step.text}
+                          {step.dueDate ? (
+                            <span className={cn("ml-2 text-xs", !step.done && step.dueDate < report.generatedOn ? "font-medium text-bad" : "text-ink-3")}>
+                              {!step.done && step.dueDate < report.generatedOn ? "Overdue · was due" : "Due"} {formatDate(step.dueDate)}
+                            </span>
+                          ) : null}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -216,14 +290,22 @@ export function BlockReportView({
         )}
       </ReportSection>
 
-      <ReportSection number={3} title="Reflections and journal" description="What the player wrote in their weekly check-ins and after each session, and how they felt.">
+      <ReportSection
+        number={3}
+        title="Reflections and journal"
+        description={
+          you
+            ? "What you wrote in your weekly check-ins and after each session, and how you felt."
+            : `What ${first} wrote in the weekly check-ins and after each session, and how they felt.`
+        }
+      >
         <dl className="grid gap-2 sm:grid-cols-2">
           <div className="rounded-xl border border-line bg-surface-2/50 px-4 py-3">
-            <dt className="text-xs font-medium text-ink-3">How they felt after sessions</dt>
+            <dt className="text-xs font-medium text-ink-3">{you ? "How you felt after sessions" : `How ${first} felt after sessions`}</dt>
             <dd className="mt-1 text-sm text-ink-2">{ratingLine(report.feeling, FEELING_LABELS)}</dd>
           </div>
           <div className="rounded-xl border border-line bg-surface-2/50 px-4 py-3">
-            <dt className="text-xs font-medium text-ink-3">Confidence after sessions</dt>
+            <dt className="text-xs font-medium text-ink-3">{you ? "Your confidence after sessions" : `${first}'s confidence after sessions`}</dt>
             <dd className="mt-1 text-sm text-ink-2">{ratingLine(report.confidence, CONFIDENCE_LABELS)}</dd>
           </div>
         </dl>

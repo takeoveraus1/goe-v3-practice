@@ -30,6 +30,10 @@ Players also plan their **week** (the first screen after logging in):
 
 Payments aren't connected yet, so choosing a plan doesn't charge anyone.
 
+**Weeks line up**: training blocks run Monday to Sunday in whole weeks (pick the first week and a length; 4 weeks by default), the same as the weekly planner. Each focus area can have an **hours target** for the block; the week view and the end-of-block report show hours against it ("45 min of 3 h"), next to which way the area trended. Action steps can have **due dates**; late ones show as overdue, and finished ones fold away. In the week-by-week grid, a week that's over without a check-in shows as **missed** (orange cross), not "still to come".
+
+**Fast-forward (testing only)**: on the Account page, "+1 day / +1 week / +4 weeks" makes the app think it's later – in that browser only – so you can run a whole block in a few days and see the end-of-block report. A bar across the top shows it's on, with "Back to today". "Reset demo players" re-makes Jordan, Mia and Tom around the current date. Both only exist while `DEMO_MODE` is on, so they disappear when real players arrive.
+
 Coaches share an invite code. Athletes enter it when they sign up, or later on their plan page. The coach then sees every athlete's block, context and latest trends, the review points coming up, and the check-ins waiting for feedback. Coaches can edit any part of an athlete's plan except the check-ins.
 
 ## Keep it private (access code)

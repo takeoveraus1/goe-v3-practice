@@ -20,6 +20,8 @@ import { V3RoadmapForm } from "./forms/roadmap-form";
 import { CheckInStatusLine, PlanView } from "./plan-view";
 import { SavedNotice } from "./saved-notice";
 import { viewerFeatures } from "@/lib/tiers";
+import { V3_DEFAULT_BLOCK_WEEKS } from "@/config/v3";
+import { blockDatesFor } from "@/lib/v3/blocks";
 
 /**
  * Page bodies shared by the athlete's routes (/athlete/…) and the coach's
@@ -104,7 +106,7 @@ export async function GoalsEditBody({ athleteId, base }: BodyProps) {
       title: goal.title,
       detail: goal.detail,
       targetDate: goal.targetDate,
-      steps: goal.steps.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.doneAt) })),
+      steps: goal.steps.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.doneAt), dueDate: s.dueDate })),
     };
   }
   return (
@@ -144,7 +146,7 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
       endDate: block.endDate,
       notes: block.notes,
       reviewPoints: block.reviewPoints,
-      categories: block.categories.map((c) => ({ id: c.id, name: c.name, detail: c.detail })),
+      categories: block.categories.map((c) => ({ id: c.id, name: c.name, detail: c.detail, targetHours: c.targetHours })),
     };
     return (
       <>
@@ -154,18 +156,18 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
     );
   }
 
-  // A new block starts the day after the last one finishes (or today), and runs four weeks.
+  // A new block starts the Monday after the last one finishes (or this week's Monday), and runs four weeks.
   const last = plan.blocks.at(-1);
   const dayAfterLast = last ? addDays(last.endDate, 1) : today;
-  const startDate = dayAfterLast > today ? dayAfterLast : today;
+  const { startDate, endDate } = blockDatesFor(dayAfterLast > today ? dayAfterLast : today, V3_DEFAULT_BLOCK_WEEKS);
   const defaults: V3BlockDefaults = {
     id: null,
     name: "",
     startDate,
-    endDate: addDays(startDate, 27),
+    endDate,
     notes: null,
     reviewPoints: [],
-    categories: last ? last.categories.map((c) => ({ id: null, name: c.name, detail: c.detail })) : [],
+    categories: last ? last.categories.map((c) => ({ id: null, name: c.name, detail: c.detail, targetHours: c.targetHours })) : [],
   };
   return (
     <>

@@ -24,10 +24,11 @@ import {
   type ScheduleBlock,
   type WeekSession,
 } from "@/lib/schedule/data";
-import { formatHours, localNow } from "@/lib/schedule/time";
+import { targetProgress } from "@/lib/report/summary";
+import { formatHours } from "@/lib/schedule/time";
 import { sessionLengthHours, sessionStatus, suggestedHours, weekFromParam, weekLabel, type SessionStatus } from "@/lib/schedule/week";
 import { viewerFeatures } from "@/lib/tiers";
-import { viewerTimeZone } from "@/lib/today";
+import { viewerNow } from "@/lib/today";
 import { LogForm } from "./log-form";
 import { SessionForm } from "./session-form";
 import { CopyLastWeekButton, DeleteSessionButtons, MobileNumberForm } from "./small-forms";
@@ -41,7 +42,7 @@ import { CopyLastWeekButton, DeleteSessionButtons, MobileNumberForm } from "./sm
 const TYPE_BAR: Record<SessionType, string> = { workout: "bg-accent", training: "bg-good", game: "bg-warn" };
 
 async function clock() {
-  return localNow(await viewerTimeZone());
+  return viewerNow();
 }
 
 function sessionName(s: { title: string | null; type: SessionType }) {
@@ -106,6 +107,7 @@ function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 
 function HoursCard({ block, week, total, reportHref }: { block: ScheduleBlock; week: Map<string, number>; total: Map<string, number>; reportHref: string | null }) {
   const sum = (m: Map<string, number>) => block.categories.reduce((n, c) => n + (m.get(c.id) ?? 0), 0);
   const show = (n: number) => (n > 0 ? formatHours(n) : "–");
+  const targetTotal = block.categories.reduce((n, c) => n + (c.targetHours ?? 0), 0);
   return (
     <Card>
       <CardHeader title="Hours on your focus areas" description={`${block.name} · ${formatDate(block.startDate)} – ${formatDate(block.endDate)}`} />
@@ -119,19 +121,41 @@ function HoursCard({ block, week, total, reportHref }: { block: ScheduleBlock; w
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {block.categories.map((c) => (
-              <tr key={c.id}>
-                <td className="py-2 pr-2">{c.name}</td>
-                <td className="py-2 text-right tabular">{show(week.get(c.id) ?? 0)}</td>
-                <td className="py-2 text-right tabular">{show(total.get(c.id) ?? 0)}</td>
-              </tr>
-            ))}
+            {block.categories.map((c) => {
+              const done = total.get(c.id) ?? 0;
+              const progress = targetProgress(done, c.targetHours);
+              return (
+                <tr key={c.id}>
+                  <td className="py-2 pr-2">
+                    {c.name}
+                    {progress ? (
+                      <span className="mt-1 block h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-accent-track" aria-hidden>
+                        <span className={cn("block h-full rounded-full", progress.percent >= 100 ? "bg-good" : "bg-accent")} style={{ width: `${progress.fraction * 100}%` }} />
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="py-2 text-right align-top tabular">{show(week.get(c.id) ?? 0)}</td>
+                  <td className="py-2 text-right align-top tabular">
+                    {c.targetHours ? (
+                      <>
+                        {show(done)} <span className="text-ink-3">of {formatHours(c.targetHours)}</span>
+                      </>
+                    ) : (
+                      show(done)
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t border-line-strong font-semibold">
               <td className="pt-2">Total</td>
               <td className="pt-2 text-right tabular">{show(sum(week))}</td>
-              <td className="pt-2 text-right tabular">{show(sum(total))}</td>
+              <td className="pt-2 text-right tabular">
+                {show(sum(total))}
+                {targetTotal > 0 ? <span className="font-normal text-ink-3"> of {formatHours(targetTotal)}</span> : null}
+              </td>
             </tr>
           </tfoot>
         </table>

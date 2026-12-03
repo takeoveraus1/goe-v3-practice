@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hoursByWeek, stepProgress, summarizeRatings, summarizeTrends } from "./summary";
+import { hoursByWeek, stepProgress, summarizeRatings, summarizeTrends, targetProgress } from "./summary";
 
 describe("end-of-block report sums", () => {
   it("works out which way each focus area went", () => {
@@ -37,5 +37,12 @@ describe("end-of-block report sums", () => {
   it("counts action steps done", () => {
     expect(stepProgress([{ done: true }, { done: false }, { done: true }])).toEqual({ done: 2, total: 3, fraction: 2 / 3 });
     expect(stepProgress([])).toEqual({ done: 0, total: 0, fraction: 0 });
+  });
+
+  it("compares hours with the target", () => {
+    expect(targetProgress(0.75, 3)).toEqual({ fraction: 0.25, percent: 25 });
+    expect(targetProgress(4.5, 3)).toEqual({ fraction: 1, percent: 150 });
+    expect(targetProgress(2, null)).toBeNull();
+    expect(targetProgress(2, 0)).toBeNull();
   });
 });

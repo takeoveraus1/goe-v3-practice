@@ -86,3 +86,10 @@ export function stepProgress(steps: ReadonlyArray<{ done: boolean }>): { done: n
   const done = steps.filter((s) => s.done).length;
   return { done, total: steps.length, fraction: steps.length ? done / steps.length : 0 };
 }
+
+/** Hours against a target: "45 min of 3 h", as a 0–1 fraction (capped for bars) and a percentage. */
+export function targetProgress(actual: number, target: number | null): { fraction: number; percent: number } | null {
+  if (!target || target <= 0) return null;
+  const ratio = actual / target;
+  return { fraction: Math.min(ratio, 1), percent: Math.round(ratio * 100) };
+}

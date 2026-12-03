@@ -4,6 +4,7 @@ import { DEMO_ACCOUNTS } from "@/config/demo";
 import { TIER_META, type Tier } from "@/config/tiers";
 import { V3_VERSION_LABEL } from "@/config/v3";
 import type { SessionUser } from "@/lib/auth/dal";
+import { ClockCard } from "@/components/clock/clock-controls";
 import { DeleteAccountForm } from "./delete-account-form";
 
 /** Account details and "Delete my account", for players and coaches. */
@@ -29,6 +30,8 @@ export function AccountBody({ user, tier }: { user: SessionUser; tier: Tier | nu
           </dl>
         </CardBody>
       </Card>
+
+      <ClockCard />
 
       <section aria-label="Delete my account" className="rounded-2xl border border-bad/40 bg-surface">
         <CardHeader

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
 import { Logo } from "@/components/brand/logo";
+import { ClockBanner } from "@/components/clock/clock-controls";
 import { Avatar } from "@/components/shell/app-shell";
 import { SidebarNav, TabBar, type NavItem } from "@/components/shell/nav-link";
 import { V3_FULL_LABEL, V3_SHORT_LABEL, V3_VERSION_LABEL } from "@/config/v3";
@@ -85,6 +86,8 @@ export function V3Shell({ user, nav, homeHref, children }: { user: SessionUser; 
           </p>
         </div>
       </div>
+
+      <ClockBanner />
 
       <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">{children}</main>
 

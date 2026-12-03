@@ -11,7 +11,7 @@ export interface V3GoalDefaults {
   title: string;
   detail: string | null;
   targetDate: string | null;
-  steps: Array<{ id: string; text: string; done: boolean }>;
+  steps: Array<{ id: string; text: string; done: boolean; dueDate: string | null }>;
 }
 
 interface StepRow {
@@ -19,13 +19,14 @@ interface StepRow {
   id: string | null;
   text: string;
   done: boolean;
+  dueDate: string;
 }
 
 function GoalSection({ horizon, defaults, errors }: { horizon: (typeof V3_GOAL_HORIZONS)[number]; defaults: V3GoalDefaults | undefined; errors: Record<string, string> }) {
   const h = horizon.key;
   const [steps, setSteps] = useState<StepRow[]>(() => {
-    const rows = (defaults?.steps ?? []).map((s) => ({ key: rowKey(), id: s.id, text: s.text, done: s.done }));
-    return rows.length ? rows : [{ key: rowKey(), id: null, text: "", done: false }];
+    const rows = (defaults?.steps ?? []).map((s) => ({ key: rowKey(), id: s.id, text: s.text, done: s.done, dueDate: s.dueDate ?? "" }));
+    return rows.length ? rows : [{ key: rowKey(), id: null, text: "", done: false, dueDate: "" }];
   });
   const update = (i: number, patch: Partial<StepRow>) => setSteps((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -51,22 +52,38 @@ function GoalSection({ horizon, defaults, errors }: { horizon: (typeof V3_GOAL_H
 
       <div className="mt-5">
         <p className="text-sm font-medium text-ink-2">Action steps, in order</p>
-        <p className="mt-0.5 text-xs text-ink-3">Step by step – what has to happen, first to last. Steps are ticked off on the dashboard, and keep their ticks when you edit them here.</p>
+        <p className="mt-0.5 text-xs text-ink-3">
+          Step by step – what has to happen, first to last, and when each is due. Steps are ticked off on the dashboard, and keep their ticks when you edit them
+          here.
+        </p>
         <ol className="mt-3 space-y-2">
           {steps.map((s, i) => (
             <li key={s.key} className="flex items-start gap-2">
               {s.id ? <input type="hidden" name={`${h}.step.${i}.id`} value={s.id} /> : null}
               <span className="mt-2.5 w-5 shrink-0 text-right text-xs font-medium text-ink-3 tabular">{i + 1}.</span>
-              <div className="flex-1">
-                <Input
-                  name={`${h}.step.${i}.text`}
-                  aria-label={`Step ${i + 1}`}
-                  value={s.text}
-                  maxLength={200}
-                  onChange={(ev) => update(i, { text: ev.target.value })}
-                  placeholder={i === 0 ? "First step" : "Next step"}
-                />
-                <FieldError>{errors[`${h}.step.${i}.text`]}</FieldError>
+              <div className="grid flex-1 gap-2 sm:grid-cols-[1fr_160px]">
+                <div>
+                  <Input
+                    name={`${h}.step.${i}.text`}
+                    aria-label={`Step ${i + 1}`}
+                    value={s.text}
+                    maxLength={200}
+                    onChange={(ev) => update(i, { text: ev.target.value })}
+                    placeholder={i === 0 ? "First step" : "Next step"}
+                  />
+                  <FieldError>{errors[`${h}.step.${i}.text`]}</FieldError>
+                </div>
+                <div>
+                  <Input
+                    name={`${h}.step.${i}.due`}
+                    type="date"
+                    aria-label={`Step ${i + 1} due date`}
+                    title="Due date"
+                    value={s.dueDate}
+                    onChange={(ev) => update(i, { dueDate: ev.target.value })}
+                  />
+                  <FieldError>{errors[`${h}.step.${i}.due`]}</FieldError>
+                </div>
               </div>
               {s.done ? <span className="mt-2.5 shrink-0 rounded-full bg-good-soft px-2 py-0.5 text-xs font-medium text-good">Done</span> : null}
               <RowControls
@@ -80,7 +97,7 @@ function GoalSection({ horizon, defaults, errors }: { horizon: (typeof V3_GOAL_H
         </ol>
         <FieldError>{errors[`${h}.steps`]}</FieldError>
         <div className="mt-3">
-          <AddRowButton disabled={steps.length >= V3_MAX_STEPS} onClick={() => setSteps((rows) => [...rows, { key: rowKey(), id: null, text: "", done: false }])}>
+          <AddRowButton disabled={steps.length >= V3_MAX_STEPS} onClick={() => setSteps((rows) => [...rows, { key: rowKey(), id: null, text: "", done: false, dueDate: "" }])}>
             Add step
           </AddRowButton>
         </div>

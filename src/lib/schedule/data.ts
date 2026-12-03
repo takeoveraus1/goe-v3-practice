@@ -11,7 +11,7 @@ export interface ScheduleBlock {
   name: string;
   startDate: string;
   endDate: string;
-  categories: Array<{ id: string; name: string }>;
+  categories: Array<{ id: string; name: string; targetHours: number | null }>;
 }
 
 export interface WeekSession extends V3Session {
@@ -31,7 +31,7 @@ export async function getScheduleBlocks(athleteId: string): Promise<ScheduleBloc
     name: b.name,
     startDate: b.startDate,
     endDate: b.endDate,
-    categories: b.categories.map((c) => ({ id: c.id, name: c.name })),
+    categories: b.categories.map((c) => ({ id: c.id, name: c.name, targetHours: c.targetHours })),
   }));
 }
 

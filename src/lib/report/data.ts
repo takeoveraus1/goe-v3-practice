@@ -26,6 +26,8 @@ export interface ReportFocusArea {
   weekly: Array<{ week: number; trend: V3Trend | null; note: string | null; hours: number }>;
   trends: TrendSummary;
   totalHours: number;
+  /** Hours planned for the block (optional). */
+  targetHours: number | null;
 }
 
 export interface ReportGoal {
@@ -33,7 +35,7 @@ export interface ReportGoal {
   title: string;
   detail: string | null;
   targetDate: string | null;
-  steps: Array<{ text: string; done: boolean; doneInBlock: boolean }>;
+  steps: Array<{ text: string; done: boolean; doneInBlock: boolean; dueDate: string | null }>;
   progress: { done: number; total: number; fraction: number };
   doneInBlock: number;
 }
@@ -116,6 +118,7 @@ export async function getBlockReport(blockId: string, now: LocalNow, timeZone: s
       weekly: c.weekly.map((w, i) => ({ week: w.week, trend: w.trend, note: w.note, hours: perWeek[i] ?? 0 })),
       trends: summarizeTrends(c.weekly.map((w) => w.trend)),
       totalHours: perWeek.reduce((n, h) => n + h, 0),
+      targetHours: c.targetHours,
     };
   });
 
@@ -133,7 +136,7 @@ export async function getBlockReport(blockId: string, now: LocalNow, timeZone: s
   const goals: ReportGoal[] = V3_GOAL_HORIZONS.flatMap((h) => {
     const goal = plan.goals[h.key];
     if (!goal) return [];
-    const steps = goal.steps.map((s) => ({ text: s.text, done: Boolean(s.doneAt), doneInBlock: inBlock(s.doneAt) }));
+    const steps = goal.steps.map((s) => ({ text: s.text, done: Boolean(s.doneAt), doneInBlock: inBlock(s.doneAt), dueDate: s.dueDate }));
     return [
       {
         horizonName: h.name,

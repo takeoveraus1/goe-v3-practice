@@ -7,7 +7,7 @@ import { V3_FULL_LABEL, type V3Trend } from "@/config/v3";
 import { formatDate } from "@/lib/dates";
 import { formatHours } from "@/lib/schedule/time";
 import type { BlockReport } from "./data";
-import { DIRECTION_TEXT, type RatingSummary } from "./summary";
+import { DIRECTION_TEXT, targetProgress, type RatingSummary } from "./summary";
 
 /**
  * The end-of-block report as an A4 PDF. Same three parts as the page:
@@ -92,6 +92,7 @@ function rating(summary: RatingSummary, labels: readonly string[]): string {
 
 function ReportDocument({ report }: { report: BlockReport }) {
   const { block, sessions } = report;
+  const first = report.athlete.name.split(" ")[0];
   const weekWidth = Math.max(6, Math.min(9, 54 / Math.max(block.totalWeeks, 1)));
   const status =
     block.phase === "past"
@@ -143,7 +144,10 @@ function ReportDocument({ report }: { report: BlockReport }) {
                       <Text style={{ fontSize: 7, color: INK_3 }}>{hrs(w.hours)}</Text>
                     </View>
                   ))}
-                  <T style={[s.td, { width: "10%", textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{hrs(a.totalHours)}</T>
+                  <View style={{ width: "10%", padding: 4, alignItems: "flex-end" }}>
+                    <T style={{ fontSize: 8.5, fontFamily: "Helvetica-Bold" }}>{hrs(a.totalHours)}</T>
+                    {a.targetHours ? <T style={{ fontSize: 7, color: INK_3 }}>{`of ${formatHours(a.targetHours)} · ${targetProgress(a.totalHours, a.targetHours)!.percent}%`}</T> : null}
+                  </View>
                   <View style={{ flex: 1, padding: 4 }}>
                     <T style={{ fontSize: 8.5 }}>{a.trends.overall ? DIRECTION_TEXT[a.trends.overall] : "Not rated yet"}</T>
                     {a.trends.rated ? <T style={{ fontSize: 7, color: INK_3 }}>{`${a.trends.up} up · ${a.trends.same} same · ${a.trends.down} down`}</T> : null}
@@ -154,7 +158,9 @@ function ReportDocument({ report }: { report: BlockReport }) {
           ) : (
             <T style={s.muted}>This block has no focus areas.</T>
           )}
-          <T style={{ fontSize: 7.5, color: INK_3, marginTop: 4 }}>Up = trending up, Same = staying the same, Down = trending down. Hours are from logged sessions.</T>
+          <T style={{ fontSize: 7.5, color: INK_3, marginTop: 4 }}>
+            Up = trending up, Same = staying the same, Down = trending down, - = no rating. Hours are from logged sessions, against the target where one was set.
+          </T>
         </Part>
 
         <Part n={2} title="Goals and progress">
@@ -180,7 +186,9 @@ function ReportDocument({ report }: { report: BlockReport }) {
                       {g.steps.map((step, i) => (
                         <View key={i} style={{ flexDirection: "row", marginTop: 2 }}>
                           <View style={[s.check, { borderColor: step.done ? "#15803d" : INK_3, backgroundColor: step.done ? "#15803d" : "#ffffff" }]} />
-                          <T style={{ flex: 1, color: step.done ? INK_2 : INK }}>{step.text}</T>
+                          <T style={{ flex: 1, color: step.done ? INK_2 : INK }}>
+                            {`${step.text}${step.dueDate ? `  (${!step.done && step.dueDate < report.generatedOn ? "overdue, was due" : "due"} ${formatDate(step.dueDate)})` : ""}`}
+                          </T>
                         </View>
                       ))}
                     </View>
@@ -196,8 +204,8 @@ function ReportDocument({ report }: { report: BlockReport }) {
         </Part>
 
         <Part n={3} title="Reflections and journal">
-          <T>{`How they felt after sessions: ${rating(report.feeling, FEELING_LABELS)}`}</T>
-          <T>{`Confidence after sessions: ${rating(report.confidence, CONFIDENCE_LABELS)}`}</T>
+          <T>{`How ${first} felt after sessions: ${rating(report.feeling, FEELING_LABELS)}`}</T>
+          <T>{`${first}'s confidence after sessions: ${rating(report.confidence, CONFIDENCE_LABELS)}`}</T>
 
           <Text style={s.h3} minPresenceAhead={60}>Weekly check-ins</Text>
           {report.checkIns.length ? (

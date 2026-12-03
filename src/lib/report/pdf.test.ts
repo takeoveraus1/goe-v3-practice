@@ -8,7 +8,7 @@ const { pdfText, renderReportPdf } = await import("./pdf");
 const report: BlockReport = {
   generatedOn: "2026-11-30",
   athlete: { id: "a1", name: "Jordan Ellis" },
-  coachName: "Sam Taylor",
+  coachName: "Hesh",
   aim: { team: "A US college program", role: "Starting point guard", year: 2029 },
   block: { id: "b1", name: "Pre-season: run the team", startDate: "2026-11-02", endDate: "2026-11-29", totalWeeks: 4, phase: "past", currentWeek: null },
   focusAreas: [
@@ -24,6 +24,7 @@ const report: BlockReport = {
       ],
       trends: { up: 2, same: 1, down: 0, rated: 3, overall: "up", latest: "same" },
       totalHours: 6.5,
+      targetHours: 6,
     },
   ],
   sessions: { planned: 12, done: 9, skipped: 1, notLogged: 1, upcoming: 1, totalHours: 11.5, doneByType: { workout: 4, training: 4, game: 1 } },
@@ -34,8 +35,8 @@ const report: BlockReport = {
       detail: "Take care of the ball and talk.",
       targetDate: "2027-04-01",
       steps: [
-        { text: "Zero turnovers against the press", done: true, doneInBlock: true },
-        { text: "Call every screen in a game", done: false, doneInBlock: false },
+        { text: "Zero turnovers against the press", done: true, doneInBlock: true, dueDate: "2026-11-20" },
+        { text: "Call every screen in a game", done: false, doneInBlock: false, dueDate: null },
       ],
       progress: { done: 1, total: 2, fraction: 0.5 },
       doneInBlock: 1,

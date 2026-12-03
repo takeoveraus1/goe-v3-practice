@@ -11,6 +11,10 @@ import { todayIn } from "../lib/dates";
 import { databaseConfig } from "./config";
 import { db } from "./index";
 import { isDatabaseEmpty, seedDemoData } from "./demo-data";
+import { and, eq } from "drizzle-orm";
+import { alignBlocksToWeeks } from "./align-blocks";
+import { isDemoStale, refreshDemoPlayers } from "./demo-refresh";
+import { users } from "./schema";
 import { topUpDemoRoadmaps } from "./demo-plans";
 import { seedDemoSchedules, topUpDemoPhones } from "./demo-schedule";
 
@@ -30,6 +34,8 @@ async function main() {
 
   await migrate(db, { migrationsFolder: "./drizzle" });
   console.log("✓ Hosted database migrated.");
+  const aligned = await alignBlocksToWeeks();
+  if (aligned) console.log(`✓ Moved ${aligned} training block(s) to run Monday–Sunday.`);
 
   if (isDemoMode()) {
     if (await isDatabaseEmpty()) {
@@ -46,6 +52,14 @@ async function main() {
       if (scheduled) console.log(`✓ Added a demo weekly schedule for ${scheduled} demo athlete(s).`);
       const phones = await topUpDemoPhones();
       if (phones) console.log(`✓ Added a demo mobile number for ${phones} demo athlete(s).`);
+      // The demo coach is Hesh (it used to be a made-up name).
+      await db.update(users).set({ name: "Hesh" }).where(and(eq(users.email, "coach@goe.test"), eq(users.name, "Sam Taylor")));
+      // Demo plans drift out of date as the weeks go by: re-make them around today when they have.
+      const day = todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE);
+      if (await isDemoStale(day)) {
+        await refreshDemoPlayers(day);
+        console.log("✓ Refreshed the demo players' plans around today.");
+      }
     }
   }
 }

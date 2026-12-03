@@ -20,6 +20,10 @@ export const V3_MAX_STEPS = 8;
 export const V3_MAX_MILESTONES = 8;
 /** Longest block allowed, in weeks. */
 export const V3_BLOCK_MAX_WEEKS = 26;
+/** Most hours a focus area can be targeted for in one block. */
+export const V3_MAX_TARGET_HOURS = 200;
+/** Every plan runs in 4-week blocks. */
+export const V3_DEFAULT_BLOCK_WEEKS = 4;
 
 /** Archetypes are labels only in V3 – nothing is weighted or scored against them. */
 export const V3_ARCHETYPE_GROUPS = [

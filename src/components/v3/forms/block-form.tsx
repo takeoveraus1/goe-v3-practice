@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { saveV3Block } from "@/app/actions/v3";
 import { Field, FieldError, Input, Textarea } from "@/components/ui/field";
-import { V3_DEFAULT_REVIEW_LABELS, V3_MAX_CATEGORIES, V3_MAX_REVIEW_POINTS } from "@/config/v3";
-import { addDays, formatDate, isIsoDate } from "@/lib/dates";
-import { suggestedReviewDates, v3BlockWeeks } from "@/lib/v3/blocks";
+import { Select } from "@/components/ui/field";
+import { V3_BLOCK_MAX_WEEKS, V3_DEFAULT_REVIEW_LABELS, V3_MAX_CATEGORIES, V3_MAX_REVIEW_POINTS, V3_MAX_TARGET_HOURS } from "@/config/v3";
+import { formatDate, isIsoDate, startOfWeek } from "@/lib/dates";
+import { blockDatesFor, suggestedReviewDates, v3BlockWeeks } from "@/lib/v3/blocks";
 import { useFormAction } from "@/lib/use-form-action";
 import { AddRowButton, FormFooter, move, rowKey, RowControls, Section } from "./form-bits";
 
@@ -16,7 +17,7 @@ export interface V3BlockDefaults {
   endDate: string;
   notes: string | null;
   reviewPoints: Array<{ date: string; label: string }>;
-  categories: Array<{ id: string | null; name: string; detail: string | null }>;
+  categories: Array<{ id: string | null; name: string; detail: string | null; targetHours: number | null }>;
 }
 
 interface CategoryRow {
@@ -24,6 +25,7 @@ interface CategoryRow {
   id: string | null;
   name: string;
   detail: string;
+  target: string;
 }
 interface ReviewRow {
   key: string;
@@ -57,11 +59,13 @@ export function V3BlockForm({
   const e = state.fieldErrors ?? {};
   const isNew = !defaults.id;
 
-  const [startDate, setStartDate] = useState(defaults.startDate);
-  const [endDate, setEndDate] = useState(defaults.endDate);
+  // Blocks run Monday–Sunday in whole weeks, so they line up with the weekly planner.
+  const [startDate, setStartDate] = useState(startOfWeek(defaults.startDate));
+  const [weeks, setWeeks] = useState(v3BlockWeeks(defaults));
+  const endDate = blockDatesFor(startDate, weeks).endDate;
   const [categories, setCategories] = useState<CategoryRow[]>(() => {
-    const rows = defaults.categories.map((c) => ({ key: rowKey(), id: c.id, name: c.name, detail: c.detail ?? "" }));
-    return rows.length ? rows : [{ key: rowKey(), id: null, name: "", detail: "" }];
+    const rows = defaults.categories.map((c) => ({ key: rowKey(), id: c.id, name: c.name, detail: c.detail ?? "", target: c.targetHours ? String(c.targetHours) : "" }));
+    return rows.length ? rows : [{ key: rowKey(), id: null, name: "", detail: "", target: "" }];
   });
   const [reviews, setReviews] = useState<ReviewRow[]>(() =>
     defaults.reviewPoints.length || !isNew
@@ -71,10 +75,11 @@ export function V3BlockForm({
   // New blocks keep the suggested reviews in step with the dates until they're edited by hand.
   const [reviewsTouched, setReviewsTouched] = useState(!isNew);
 
-  function changeDates(nextStart: string, nextEnd: string) {
-    setStartDate(nextStart);
-    setEndDate(nextEnd);
-    if (!reviewsTouched) setReviews(suggestedReviews(nextStart, nextEnd));
+  function changeBlock(nextStart: string, nextWeeks: number) {
+    const start = isIsoDate(nextStart) ? startOfWeek(nextStart) : nextStart;
+    setStartDate(start);
+    setWeeks(nextWeeks);
+    if (!reviewsTouched && isIsoDate(start)) setReviews(suggestedReviews(start, blockDatesFor(start, nextWeeks).endDate));
   }
 
   const updateCategory = (i: number, patch: Partial<CategoryRow>) => setCategories((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -83,29 +88,36 @@ export function V3BlockForm({
     setReviews((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   };
 
-  const validRange = isIsoDate(startDate) && isIsoDate(endDate) && endDate >= startDate;
-  const weeks = validRange ? v3BlockWeeks({ startDate, endDate }) : null;
+  const validRange = isIsoDate(startDate);
+  const weekOptions = Array.from({ length: Math.min(V3_BLOCK_MAX_WEEKS, Math.max(12, weeks)) }, (_, i) => i + 1);
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <input type="hidden" name="athleteId" value={athleteId} />
       {defaults.id ? <input type="hidden" name="blockId" value={defaults.id} /> : null}
 
-      <Section title="Block dates" description="When it starts and when it finishes. Blocks run one after another.">
+      <Section title="Block dates" description="Blocks run Monday to Sunday, in whole weeks, one after another – so they line up with the weekly planner.">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Block name" htmlFor="name" error={e.name} className="sm:col-span-3" hint="e.g. “Off-season base”, “Lead-up to trials”, “Return to play”.">
             <Input id="name" name="name" defaultValue={defaults.name} maxLength={80} />
           </Field>
-          <Field label="Starts" htmlFor="startDate" error={e.startDate}>
-            <Input id="startDate" name="startDate" type="date" value={startDate} onChange={(ev) => changeDates(ev.target.value, endDate)} />
+          <Field label="First week (starts on the Monday)" htmlFor="startDate" error={e.startDate} hint="Pick any day – it moves to that week's Monday.">
+            <Input id="startDate" name="startDate" type="date" value={startDate} onChange={(ev) => changeBlock(ev.target.value, weeks)} />
           </Field>
-          <Field label="Finishes" htmlFor="endDate" error={e.endDate}>
-            <Input id="endDate" name="endDate" type="date" value={endDate} min={startDate || undefined} onChange={(ev) => changeDates(startDate, ev.target.value)} />
+          <Field label="Length" htmlFor="weeks" error={e.weeks}>
+            <Select id="weeks" name="weeks" value={weeks} onChange={(ev) => changeBlock(startDate, Number(ev.target.value))}>
+              {weekOptions.map((n) => (
+                <option key={n} value={n}>
+                  {n} week{n === 1 ? "" : "s"}
+                </option>
+              ))}
+            </Select>
           </Field>
           <div className="flex items-end pb-2.5 text-sm text-ink-3">
-            {weeks ? (
+            {validRange ? (
               <span>
-                {weeks} week{weeks === 1 ? "" : "s"} · check-in due each {formatDate(addDays(startDate, 6), { weekday: "long" })}
+                {formatDate(startDate, { weekday: "short", day: "numeric", month: "short" })} → {formatDate(endDate, { weekday: "short", day: "numeric", month: "short" })} ·
+                check-in due each Sunday
               </span>
             ) : null}
           </div>
@@ -219,6 +231,26 @@ export function V3BlockForm({
                   />
                   <FieldError>{e[`category.${i}.detail`]}</FieldError>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor={`category-${i}-target`} className="text-sm text-ink-2">
+                    Hours target for the block
+                  </label>
+                  <Input
+                    id={`category-${i}-target`}
+                    name={`category.${i}.target`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0.25}
+                    max={V3_MAX_TARGET_HOURS}
+                    step={0.25}
+                    placeholder="e.g. 3"
+                    value={c.target}
+                    onChange={(ev) => updateCategory(i, { target: ev.target.value })}
+                    className="w-24"
+                  />
+                  <span className="text-xs text-ink-3">Optional. The report shows hours against this.</span>
+                  <FieldError>{e[`category.${i}.target`]}</FieldError>
+                </div>
               </div>
               <RowControls
                 label={`focus area ${i + 1}`}
@@ -231,7 +263,7 @@ export function V3BlockForm({
           <FieldError>{e.categories}</FieldError>
           <AddRowButton
             disabled={categories.length >= V3_MAX_CATEGORIES}
-            onClick={() => setCategories((rows) => [...rows, { key: rowKey(), id: null, name: "", detail: "" }])}
+            onClick={() => setCategories((rows) => [...rows, { key: rowKey(), id: null, name: "", detail: "", target: "" }])}
           >
             {categories.length >= V3_MAX_CATEGORIES ? `${V3_MAX_CATEGORIES} is the max` : "Add focus area"}
           </AddRowButton>

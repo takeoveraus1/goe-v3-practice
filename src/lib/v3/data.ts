@@ -21,6 +21,8 @@ export interface V3CategoryView {
   id: string;
   name: string;
   detail: string | null;
+  /** Hours to put in over the block (optional). */
+  targetHours: number | null;
   /** One entry per block week (index 0 = week 1); null where there's no check-in yet. */
   weekly: Array<{ week: number; trend: V3Trend | null; note: string | null }>;
   latest: V3Trend | null;
@@ -131,7 +133,7 @@ export async function getV3Plan(athleteId: string, today: string): Promise<V3Pla
         return { week: i + 1, trend: trend?.trend ?? null, note: trend?.note ?? null };
       });
       const latest = [...weekly].reverse().find((w) => w.trend)?.trend ?? null;
-      return { id: cat.id, name: cat.name, detail: cat.detail, weekly, latest };
+      return { id: cat.id, name: cat.name, detail: cat.detail, targetHours: cat.targetHours, weekly, latest };
     });
     const reviewPoints = [...block.reviewPoints].sort((a, b) => (a.date < b.date ? -1 : 1));
     return {
