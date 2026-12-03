@@ -109,7 +109,7 @@ export const EVERY_CLIENT = {
 /** Where it can lead: GOE pathways. */
 export const PATHWAYS = [
   { name: "GOE Directed", detail: "Weekly subscription, on the platform" },
-  { name: "NIL representation", detail: "We represent the player; commission-based" },
+  { name: "NIL representation", detail: "Grind Over Everything represents the player; commission-based" },
   { name: "Pro representation", detail: "Commission on contracts; the platform is already in place" },
 ] as const;
 

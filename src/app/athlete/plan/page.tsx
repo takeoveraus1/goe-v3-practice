@@ -46,7 +46,7 @@ export default async function MyPlanPage() {
       <div className="mt-6 rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-2">
         <p className="font-medium text-ink">Want to change your plan?</p>
         <p className="mt-1">
-          Just ask us – we can change your plan straight away, and the new features turn on as soon as we do.
+          Talk to a GOE Consultant – we can change your plan straight away, and the new features turn on as soon as we do.
           {coach ? null : " Add your coach invite code on your dashboard first, so we can find you."}
         </p>
         <p className="mt-2 text-xs text-ink-3">Payments aren&apos;t set up in this practice app yet, so nobody is charged.</p>

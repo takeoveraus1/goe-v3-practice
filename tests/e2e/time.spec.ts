@@ -49,14 +49,15 @@ test("focus areas have an hours target, shown on the week and in the report", as
   await expect(page.getByLabel("Hours target for the block").first()).toHaveValue("6");
 });
 
-test("players read 'you', coaches read 'the player', and the plan page says 'ask us'", async ({ page, browser }) => {
+test("players read 'you', coaches read 'the player', and the plan page says 'Talk to a GOE Consultant'", async ({ page, browser }) => {
   await login(page, "jordan@goe.test");
   await expect(page.getByText("Who you are as a player, and where you're at right now.")).toBeVisible();
   await expect(page.getByText("Where you're aiming to be in about three years", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
   await expect(page.getByText("Your goals and how far through the action steps you are.")).toBeVisible();
   await page.goto("/athlete/plan");
-  await expect(page.getByText("Just ask us – we can change your plan straight away", { exact: false })).toBeVisible();
+  await expect(page.getByText("Talk to a GOE Consultant – we can change your plan straight away", { exact: false })).toBeVisible();
+  await expect(page.getByText("Grind Over Everything represents the player; commission-based")).toBeVisible();
 
   const ctx = await browser.newContext();
   const coach = await ctx.newPage();
