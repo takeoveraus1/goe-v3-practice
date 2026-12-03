@@ -5,7 +5,7 @@ import { formatDate, relativeDay } from "@/lib/dates";
 import type { EndOfBlockCall } from "@/lib/calls";
 
 /**
- * Self-directed players get a 20-minute call with Hesh after each block to go
+ * Self-directed players get a 20-minute call with their consultant after each block to go
  * through the end-of-block report and set up the next block.
  */
 export function EndOfBlockCallCard({ call, today, reportHref }: { call: EndOfBlockCall; today: string; reportHref: string }) {
@@ -18,16 +18,16 @@ export function EndOfBlockCallCard({ call, today, reportHref }: { call: EndOfBlo
           <PhoneCall className="size-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">{call.phase === "due" ? "Time for your end-of-block call with Hesh" : "Your end-of-block call with Hesh is coming up"}</h2>
+          <h2 className="font-semibold">{call.phase === "due" ? "Time for your end-of-block call" : "Your end-of-block call is coming up"}</h2>
           <p className="mt-1 text-sm text-ink-2">
             {call.phase === "due" ? (
               <>
-                <span className="font-medium text-ink">{block.name}</span> finished {when}. Your 20-minute call with Hesh is where you go through your end-of-block
+                <span className="font-medium text-ink">{block.name}</span> finished {when}. Your 20-minute call with your consultant is where you go through your end-of-block
                 report together and set up the next block.
               </>
             ) : (
               <>
-                <span className="font-medium text-ink">{block.name}</span> finishes {when}. After that you get a 20-minute call with Hesh to go through your
+                <span className="font-medium text-ink">{block.name}</span> finishes {when}. After that you get a 20-minute call with your consultant to go through your
                 end-of-block report and set up the next block.
               </>
             )}
@@ -37,7 +37,7 @@ export function EndOfBlockCallCard({ call, today, reportHref }: { call: EndOfBlo
               {call.phase === "due" ? "Open your end-of-block report" : "See your report so far"}
             </ButtonLink>
             <p className="text-xs text-ink-3">
-              On GOE Directed, Hesh reviews your blocks with you every fortnight.{" "}
+              On GOE Directed, your consultant reviews your blocks with you every fortnight.{" "}
               <Link href="/athlete/plan" className="font-medium text-practice hover:underline">
                 See plans
               </Link>

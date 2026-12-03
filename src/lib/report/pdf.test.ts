@@ -8,7 +8,7 @@ const { pdfText, renderReportPdf } = await import("./pdf");
 const report: BlockReport = {
   generatedOn: "2026-11-30",
   athlete: { id: "a1", name: "Jordan Ellis" },
-  coachName: "Hesh",
+  coachName: "GOE Consultant",
   aim: { team: "A US college program", role: "Starting point guard", year: 2029 },
   block: { id: "b1", name: "Pre-season: run the team", startDate: "2026-11-02", endDate: "2026-11-29", totalWeeks: 4, phase: "past", currentWeek: null },
   focusAreas: [

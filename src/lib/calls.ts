@@ -1,7 +1,7 @@
 /**
- * The 20-minute end-of-block call with Hesh (Self-directed). It's flagged from a
+ * The 20-minute end-of-block call with the consultant (Self-directed). It's flagged from a
  * week before a block ends until two weeks after, so the player knows it's
- * coming and Hesh can see who's due. Pure: no database.
+ * coming and the consultant can see who's due. Pure: no database.
  */
 import { daysBetween } from "@/lib/dates";
 

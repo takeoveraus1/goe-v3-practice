@@ -35,7 +35,7 @@ export async function seedDemoData(today: string): Promise<void> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   const coachId = crypto.randomUUID();
-  await db.insert(users).values({ id: coachId, email: "coach@goe.test", name: "Hesh", role: "coach", passwordHash, inviteCode: DEMO_INVITE_CODE });
+  await db.insert(users).values({ id: coachId, email: "coach@goe.test", name: "GOE Consultant", role: "coach", passwordHash, inviteCode: DEMO_INVITE_CODE });
 
   // One demo player per tier.
   for (const [email, name, tier] of [

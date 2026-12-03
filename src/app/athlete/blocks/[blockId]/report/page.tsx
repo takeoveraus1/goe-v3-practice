@@ -17,12 +17,12 @@ export default async function AthleteReportPage({ params }: PageProps<"/athlete/
     tier === "self_directed" ? (
       <>
         <PhoneCall className="size-4 shrink-0" aria-hidden />
-        Bring this report to your 20-minute end-of-block call with Hesh.
+        Bring this report to your 20-minute end-of-block call with your consultant.
       </>
     ) : tier === "goe_directed" ? (
       <>
         <PhoneCall className="size-4 shrink-0" aria-hidden />
-        Hesh goes through this with you in your fortnightly calls.
+        Your consultant goes through this with you in your fortnightly calls.
       </>
     ) : null;
   return <ReportBody blockId={blockId} athleteId={user.id} base="/athlete" note={note} footer={<UpgradeNudge tier={tier} place="report" />} />;

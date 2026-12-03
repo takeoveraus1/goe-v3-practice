@@ -275,7 +275,7 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
     await goal(jordan, "pressing", "Earn a starting spot in the NBL1 East rotation by round 1", "Coach wants a guard who takes care of the ball and talks. That's the gap.", inDays(130), [
       ["Zero turnovers vs full-court press in 3 straight sessions", daysAgo(5), daysAgo(3)],
       ["Call every ball screen in the Tuesday shell drill", daysAgo(9), daysAgo(7)],
-      ["Weekly film with Hesh – 2 good and 2 bad decisions", null, inDays(3)],
+      ["Weekly film with my consultant – 2 good and 2 bad decisions", null, inDays(3)],
       ["Hit 60/100 in the 5-spot catch-and-shoot test", null, preEnd],
       ["Play 30+ minutes in the last pre-season game without fading", null, preEnd],
     ]);

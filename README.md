@@ -26,7 +26,7 @@ Players also plan their **week** (the first screen after logging in):
 |---|---|---|
 | Free profile | Free | Dashboard (profile, archetype, roadmap, goals, training blocks), My plan |
 | Tier 1 · Self-directed | $9.99 / week | + This week (schedule), reminders, weekly check-ins, end-of-block report |
-| Tier 2 · GOE Directed | $79.99 / week | Same app features as Self-directed; the extra is time with Hesh (fortnightly calls, pathway guidance) |
+| Tier 2 · GOE Directed | $79.99 / week | Same app features as Self-directed; the extra is time with a consultant (fortnightly calls, pathway guidance) |
 
 Payments aren't connected yet, so choosing a plan doesn't charge anyone.
 

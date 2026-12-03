@@ -4,7 +4,7 @@
  * Names and prices are still to be confirmed – change them here.
  *
  * What a player can open in the app depends only on FEATURES below. Coaches
- * always see everything for players on their roster ("Hesh can still see and
+ * always see everything for players on their roster ("your consultant can still see and
  * direct their work").
  */
 
@@ -46,8 +46,8 @@ export const TIER_META: Record<Tier, TierMeta> = {
     name: "Free profile",
     weeklyPrice: 0,
     priceNote: "Stays in the system",
-    who: "Clients who opt out of paying, and players Hesh manages directly (e.g. pros)",
-    included: ["Profile, archetype and history kept", "Hesh can still see and direct your work", "No reminders, check-ins or reports"],
+    who: "Clients who opt out of paying, and players we manage directly (e.g. pros)",
+    included: ["Profile, archetype and history kept", "Your consultant can still see and direct your work", "No reminders, check-ins or reports"],
     consultantTime: "No ongoing consultant time",
     features: [],
   },
@@ -63,7 +63,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
       "Weekly check-ins and journal",
       "Automated end-of-block report (PDF)",
       "Technical support",
-      "20-minute call with Hesh after each block to set up the next one",
+      "20-minute call with your consultant after each block to set up the next one",
     ],
     consultantTime: "About 20 minutes per block",
     features: SELF_DIRECTED_FEATURES,
@@ -72,10 +72,10 @@ export const TIER_META: Record<Tier, TierMeta> = {
     level: "Tier 2",
     name: "GOE Directed",
     weeklyPrice: 79.99,
-    priceNote: "About $320 per 4-week block · scholarships at Hesh's discretion",
+    priceNote: "About $320 per 4-week block · scholarships available at our discretion",
     who: "Players and parents navigating the rep, state, high school, college or pro pathway",
     includesAbove: "Everything in Self-directed, plus",
-    included: ["30-minute call with Hesh every fortnight", "Pathway guidance: trials, recruitment, game tape, relationships with coaches", "Block review and set-up done in the calls"],
+    included: ["30-minute call with your consultant every fortnight", "Pathway guidance: trials, recruitment, game tape, relationships with coaches", "Block review and set-up done in the calls"],
     consultantTime: "About 60 minutes per block",
     features: SELF_DIRECTED_FEATURES,
   },
@@ -94,14 +94,14 @@ export const UPGRADE_NUDGES: Partial<Record<Tier, { to: Tier; dashboard: string;
   self_directed: {
     to: "goe_directed",
     dashboard:
-      "Working towards trials, a rep side or college? GOE Directed adds a 30-minute call with Hesh every fortnight, plus guidance on trials, recruitment and game tape.",
-    report: "Want Hesh to go through a block like this with you every fortnight? That's part of GOE Directed.",
+      "Working towards trials, a rep side or college? GOE Directed adds a 30-minute call with your consultant every fortnight, plus guidance on trials, recruitment and game tape.",
+    report: "Want your consultant to go through a block like this with you every fortnight? That's part of GOE Directed.",
   },
 };
 
 /** What every GOE client gets, whatever they pay. */
 export const EVERY_CLIENT = {
-  title: "Every GOE client · profile and 20-minute intro call with Hesh",
+  title: "Every GOE client · profile and 20-minute intro call with a GOE consultant",
   detail: "Archetype question list, 3-year road map, two goals and action steps. Required for everyone working with GOE.",
   rollOut: "First month free for existing clients during roll-out",
 };
@@ -109,7 +109,7 @@ export const EVERY_CLIENT = {
 /** Where it can lead: GOE pathways. */
 export const PATHWAYS = [
   { name: "GOE Directed", detail: "Weekly subscription, on the platform" },
-  { name: "NIL representation", detail: "Hesh represents the player; commission-based" },
+  { name: "NIL representation", detail: "We represent the player; commission-based" },
   { name: "Pro representation", detail: "Commission on contracts; the platform is already in place" },
 ] as const;
 

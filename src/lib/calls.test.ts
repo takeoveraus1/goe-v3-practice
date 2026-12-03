@@ -3,7 +3,7 @@ import { endOfBlockCall } from "./calls";
 
 const block = (id: string, startDate: string, endDate: string) => ({ id, name: id, startDate, endDate });
 
-describe("end-of-block call with Hesh", () => {
+describe("end-of-block call with the consultant", () => {
   const today = "2026-12-01";
 
   it("flags the call a week before the block ends", () => {

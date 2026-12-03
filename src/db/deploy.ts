@@ -11,9 +11,9 @@ import { todayIn } from "../lib/dates";
 import { databaseConfig } from "./config";
 import { db } from "./index";
 import { isDatabaseEmpty, seedDemoData } from "./demo-data";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { alignBlocksToWeeks } from "./align-blocks";
-import { isDemoStale, refreshDemoPlayers } from "./demo-refresh";
+import { isDemoStale, refreshDemoPlayers, renameDemoConsultantSteps } from "./demo-refresh";
 import { users } from "./schema";
 import { topUpDemoRoadmaps } from "./demo-plans";
 import { seedDemoSchedules, topUpDemoPhones } from "./demo-schedule";
@@ -52,8 +52,9 @@ async function main() {
       if (scheduled) console.log(`✓ Added a demo weekly schedule for ${scheduled} demo athlete(s).`);
       const phones = await topUpDemoPhones();
       if (phones) console.log(`✓ Added a demo mobile number for ${phones} demo athlete(s).`);
-      // The demo coach is Hesh (it used to be a made-up name).
-      await db.update(users).set({ name: "Hesh" }).where(and(eq(users.email, "coach@goe.test"), eq(users.name, "Sam Taylor")));
+      // The demo coach is a generic "GOE Consultant" – no real names in the demo.
+      await db.update(users).set({ name: "GOE Consultant" }).where(and(eq(users.email, "coach@goe.test"), inArray(users.name, ["Sam Taylor", "Hesh"])));
+      await renameDemoConsultantSteps();
       // Demo plans drift out of date as the weeks go by: re-make them around today when they have.
       const day = todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE);
       if (await isDemoStale(day)) {

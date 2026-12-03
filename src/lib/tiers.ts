@@ -17,7 +17,7 @@ export async function athleteHasFeature(athleteId: string, feature: Feature): Pr
 
 /**
  * What the person looking at a player's things may open. Coaches see everything
- * for players on their roster ("Hesh can still see and direct their work");
+ * for players on their roster ("your consultant can still see and direct your work");
  * players get what their tier includes.
  */
 export async function viewerFeatures(viewer: Pick<SessionUser, "role">, athleteId: string): Promise<ReadonlySet<Feature>> {
@@ -29,5 +29,5 @@ export async function viewerFeatures(viewer: Pick<SessionUser, "role">, athleteI
 /** For server actions a player runs on their own things: the error to show if their plan doesn't include `feature`. */
 export async function featureBlocked(actor: Pick<SessionUser, "role">, athleteId: string, feature: Feature): Promise<string | null> {
   if (actor.role === "coach") return null;
-  return (await athleteHasFeature(athleteId, feature)) ? null : "That isn't part of your plan. Ask Hesh about changing your plan.";
+  return (await athleteHasFeature(athleteId, feature)) ? null : "That isn't part of your plan. Ask us about changing your plan.";
 }

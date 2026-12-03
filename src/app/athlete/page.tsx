@@ -28,7 +28,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
       saved={saved}
       footer={<UpgradeNudge tier={tier} place="dashboard" />}
       header={({ plan, today }) => {
-        // Self-directed: a 20-minute call with Hesh after each block.
+        // Self-directed: a 20-minute call with their consultant after each block.
         const call = tier === "self_directed" ? endOfBlockCall(plan.blocks, today) : null;
         return (
         <>

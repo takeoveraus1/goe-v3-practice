@@ -76,7 +76,7 @@ test("athlete's weekly check-in rates every focus area and has a journal", async
 
 test("athlete ticks off an action step on the dashboard, and editing the steps keeps the tick", async ({ page }) => {
   await v3Login(page, "jordan@goe.test");
-  const step = page.getByRole("checkbox", { name: /Step 3: Weekly film with Hesh/ });
+  const step = page.getByRole("checkbox", { name: /Step 3: Weekly film with my consultant/ });
   await expect(step).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("Due", { exact: false }).first()).toBeVisible();
   await step.click();
@@ -84,7 +84,7 @@ test("athlete ticks off an action step on the dashboard, and editing the steps k
   // Done steps fold away under "Show done".
   await page.reload();
   await page.getByText("Show done (3)").click();
-  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with Hesh/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with my consultant/ })).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/athlete/goals");
   await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -92,7 +92,7 @@ test("athlete ticks off an action step on the dashboard, and editing the steps k
   await page.getByRole("button", { name: "Save goals" }).click();
   await expect(page.getByText("Action Steps saved.")).toBeVisible();
   await page.getByText("Show done (3)").click();
-  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with Hesh/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with my consultant/ })).toHaveAttribute("aria-checked", "true");
 });
 
 test("action steps show when they're due, and late ones say overdue", async ({ page }) => {

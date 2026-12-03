@@ -58,7 +58,7 @@ test("a free-profile player only gets the profile, not the paid features", async
   await expect(page.getByRole("heading", { name: "My plan" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Free profile" }).getByText("Your plan")).toBeVisible();
   await expect(page.getByRole("region", { name: "GOE Directed" }).getByText("$79.99 / week")).toBeVisible();
-  await expect(page.getByText("Every GOE client · profile and 20-minute intro call with Hesh")).toBeVisible();
+  await expect(page.getByText("Every GOE client · profile and 20-minute intro call with a GOE consultant")).toBeVisible();
 });
 
 test("the coach changes a player's plan and their access follows straight away", async ({ page, browser }) => {
@@ -111,7 +111,7 @@ test("the end-of-block report is closed on the free profile – page and PDF", a
   await expect(page.getByRole("heading", { name: "The end-of-block report isn't part of your plan" })).toBeVisible();
   expect((await page.request.get(pdfHref)).status()).toBe(403);
 
-  // The coach can still open it ("Hesh can still see and direct their work").
+  // The coach can still open it ("your consultant can still see and direct your work").
   await asCoach(browser, async (coach) => {
     expect((await coach.request.get(pdfHref)).status()).toBe(200);
   });
@@ -134,20 +134,20 @@ test("free players get a quiet nudge towards Self-directed, which they can hide"
   await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
 });
 
-test("Self-directed players see their end-of-block call with Hesh, and a nudge towards GOE Directed", async ({ page }) => {
+test("Self-directed players see their end-of-block call with their consultant, and a nudge towards GOE Directed", async ({ page }) => {
   await login(page, "mia@goe.test");
   // Mia's block ends within a week.
   const call = page.getByRole("region", { name: "End-of-block call" });
-  await expect(call.getByRole("heading", { name: "Your end-of-block call with Hesh is coming up" })).toBeVisible();
-  await expect(call).toContainText("20-minute call with Hesh");
-  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toContainText("GOE Directed adds a 30-minute call with Hesh every fortnight");
+  await expect(call.getByRole("heading", { name: "Your end-of-block call is coming up" })).toBeVisible();
+  await expect(call).toContainText("20-minute call with your consultant");
+  await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toContainText("GOE Directed adds a 30-minute call with your consultant every fortnight");
 
   await call.getByRole("link", { name: "See your report so far" }).click();
-  await expect(page.getByText("Bring this report to your 20-minute end-of-block call with Hesh.")).toBeVisible();
+  await expect(page.getByText("Bring this report to your 20-minute end-of-block call with your consultant.")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toContainText("That's part of GOE Directed.");
 
   await page.goto("/athlete/plan");
-  await expect(page.getByRole("region", { name: "Self-directed" })).toContainText("20-minute call with Hesh after each block");
+  await expect(page.getByRole("region", { name: "Self-directed" })).toContainText("20-minute call with your consultant after each block");
   await expect(page.getByRole("region", { name: "GOE Directed" }).getByText("Next step up")).toBeVisible();
 });
 
@@ -156,7 +156,7 @@ test("GOE Directed players get no nudges, and the coach sees who's due an end-of
   await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "End-of-block call" })).toHaveCount(0);
   await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
-  await expect(page.getByText("Hesh goes through this with you in your fortnightly calls.")).toBeVisible();
+  await expect(page.getByText("Your consultant goes through this with you in your fortnightly calls.")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
 
   await asCoach(browser, async (coach) => {
