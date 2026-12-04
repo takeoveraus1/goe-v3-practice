@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SavedNotice } from "@/components/v3/saved-notice";
-import { CONFIDENCE_LABELS, FEELING_LABELS, REMINDER_DELAY_MINUTES, SESSION_TYPE_META } from "@/config/schedule";
+import { CONFIDENCE_LABELS, FEELING_LABELS, SESSION_TYPE_META, reminderDelayText } from "@/config/schedule";
 import { V3_VERSION_LABEL } from "@/config/v3";
 import type { Role, SessionType } from "@/db/schema";
 import { addDays, formatDate, formatTimeRange, isIsoDate, startOfWeek, weekDates } from "@/lib/dates";
@@ -358,7 +358,7 @@ export async function WeekBody({
               <Link href="/athlete/reminders" className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm text-ink-2 hover:text-ink">
                 <BellRing className="size-4 shrink-0 text-accent" aria-hidden />
                 <span>
-                  Reminders by email and text, {REMINDER_DELAY_MINUTES} min after each session <span className="text-accent">Details</span>
+                  Reminders by email and text, {reminderDelayText()} after each session <span className="text-accent">Details</span>
                 </span>
               </Link>
             ) : (
@@ -381,7 +381,7 @@ export function MobileNumberPrompt() {
         Add your mobile number
       </p>
       <p className="mt-1 mb-3 text-sm text-ink-3">
-        Session reminders come by text as well as email, {REMINDER_DELAY_MINUTES} minutes after each session ends.
+        Session reminders come by text as well as email, {reminderDelayText()} after each session ends.
       </p>
       <MobileNumberForm phone={null} compact />
     </Card>
@@ -487,7 +487,7 @@ export async function SessionBody({ sessionId, athleteId, viewerRole, base }: { 
         <>
           {status === "planned" ? (
             <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-3">
-              This session hasn&apos;t finished yet. You can log it now – otherwise you&apos;ll get a reminder {REMINDER_DELAY_MINUTES} minutes after it ends.
+              This session hasn&apos;t finished yet. You can log it now – otherwise you&apos;ll get a reminder {reminderDelayText()} after it ends.
             </p>
           ) : null}
           <LogForm

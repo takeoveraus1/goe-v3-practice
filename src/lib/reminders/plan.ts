@@ -2,10 +2,10 @@
  * Which post-session reminders are due right now. Pure: no database, no clock
  * of its own – the caller passes "now" – so every rule here is unit-tested.
  *
- *   per_session (default): 15 minutes after a session's end time, if it isn't
+ *   per_session (default): an hour after a session's end time, if it isn't
  *     logged yet, one reminder for that session.
  *   daily_digest: one reminder per day covering that day's unlogged sessions,
- *     sent at 8pm local time, or 15 minutes after the day's last session ends
+ *     sent at 8pm local time, or an hour after the day's last session ends
  *     if that's later.
  *
  * Everything is in the player's own time zone. Sessions that ended more than a

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { MobileNumberForm } from "@/components/schedule/small-forms";
 import { Card } from "@/components/ui/card";
-import { REMINDER_DELAY_MINUTES } from "@/config/schedule";
+import { reminderDelayText } from "@/config/schedule";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAthlete } from "@/lib/auth/dal";
@@ -32,7 +32,7 @@ export default async function RemindersPage() {
       </Link>
       <h1 className="mt-3 text-2xl font-semibold tracking-tight">Reminders</h1>
       <p className="mt-1 mb-6 text-sm text-ink-3">
-        If you haven&apos;t logged a session {REMINDER_DELAY_MINUTES} minutes after it ends, you&apos;ll get a reminder to log your hours and anything worth
+        If you haven&apos;t logged a session {reminderDelayText()} after it ends, you&apos;ll get a reminder to log your hours and anything worth
         noting – by email and by text.
       </p>
 

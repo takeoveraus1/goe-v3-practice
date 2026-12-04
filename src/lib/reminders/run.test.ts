@@ -26,8 +26,8 @@ const { runReminders } = await import("./run");
 const { REMINDER_POLICY } = await import("@/config/schedule");
 type FakeChannel = NotificationChannel & { sent: OutgoingMessage[] };
 
-// 08:05 UTC = 19:05 in Sydney (AEDT) on Sunday 29 Nov 2026.
-const NOW = new Date("2026-11-29T08:05:00Z");
+// 08:45 UTC = 7:45 pm in Sydney (AEDT) on Sunday 29 Nov 2026.
+const NOW = new Date("2026-11-29T08:45:00Z");
 
 function fakeChannel(name: NotificationChannelName, results: SendResult[] = [], configured = true): FakeChannel {
   const sent: OutgoingMessage[] = [];
@@ -97,9 +97,9 @@ async function addSession(athleteId: string, endTime: string, extra: Partial<typ
 }
 
 describe("runReminders", () => {
-  it("emails and texts every player 15 minutes after a session ends, once only", async () => {
+  it("emails and texts every player an hour after a session ends, once only", async () => {
     const id = await addSession(alex, "18:30", { blockId, plannedCategoryIds: [categoryId], title: "Team practice" });
-    await addSession(alex, "18:55"); // ended 10 minutes ago – not yet
+    await addSession(alex, "18:55"); // ended 50 minutes ago – not yet
     await addSession(alex, "20:00", { blockId }); // still going in Sydney
     const channels = fakeChannels();
 
@@ -118,9 +118,9 @@ describe("runReminders", () => {
     const keys = (await db.query.v3Notifications.findMany()).map((n) => `${n.channel} ${n.dedupeKey.replace(/[0-9a-f-]{36}/, "<id>")}`).sort();
     expect(keys).toEqual(["email session:<id>", "sms session:<id>:sms"]);
 
-    // Five minutes later the 18:55 session has hit 15 minutes; the first isn't sent again.
-    expect(await runReminders(new Date(NOW.getTime() + 5 * 60_000), channels)).toMatchObject({ queued: 2, sent: 2 });
-    expect(await runReminders(new Date(NOW.getTime() + 6 * 60_000), channels)).toMatchObject({ queued: 0, sent: 0 });
+    // Ten minutes later the 18:55 session has hit an hour; the first isn't sent again.
+    expect(await runReminders(new Date(NOW.getTime() + 10 * 60_000), channels)).toMatchObject({ queued: 2, sent: 2 });
+    expect(await runReminders(new Date(NOW.getTime() + 11 * 60_000), channels)).toMatchObject({ queued: 0, sent: 0 });
     expect(channels.email.sent).toHaveLength(2);
     expect(channels.sms.sent).toHaveLength(2);
   });
@@ -151,7 +151,7 @@ describe("runReminders", () => {
   it("can be switched to one end-of-day summary for everyone", async () => {
     await addSession(alex, "18:30");
     const digest = { ...REMINDER_POLICY, mode: "daily_digest" as const };
-    expect(await runReminders(NOW, fakeChannels(), digest)).toMatchObject({ queued: 0 }); // 7:05 pm
+    expect(await runReminders(NOW, fakeChannels(), digest)).toMatchObject({ queued: 0 }); // 7:45 pm
 
     const channels = fakeChannels();
     expect(await runReminders(new Date("2026-11-29T09:01:00Z"), channels, digest)).toMatchObject({ queued: 2, sent: 2 }); // 8:01 pm

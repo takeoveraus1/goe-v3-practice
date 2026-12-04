@@ -16,7 +16,7 @@ Players also plan their **week** (the first screen after logging in):
 
 - **This week**: Monday to Sunday. Each session has a day, start and end time, a type (**workout / training / game**), an optional name, and the focus areas it works on. Sessions can repeat weekly, and an empty week can be filled by copying last week.
 - **Logging a session**: did it happen, **hours on each focus area** (taken from the current training block, not a fixed list), how it went, how they felt, confidence, and a free-text note. Hours add up per focus area for the week and for the block.
-- **Reminders**: if a session isn't logged **15 minutes after it ends**, the player gets a reminder by **email and text**, in their own time zone. Players can't turn reminders off or choose how they get them: it's one app-wide setting (`REMINDER_POLICY` in `src/config/schedule.ts`), which can also switch everyone to one end-of-day summary. Players give a mobile number when they sign up; anyone without one is asked for it on their week. See "Session reminders" below for switching sending on.
+- **Reminders**: if a session isn't logged **an hour after it ends**, the player gets a reminder by **email and text**, in their own time zone. Players can't turn reminders off or choose how they get them: it's one app-wide setting (`REMINDER_POLICY` in `src/config/schedule.ts`), which can also switch everyone to one end-of-day summary. Players give a mobile number when they sign up; anyone without one is asked for it on their week. See "Session reminders" below for switching sending on.
 
 **End-of-block report**: for any current or finished block, on screen and as a **PDF download** (player and their coach only). Three parts: (1) each focus area's weekly trend, overall direction and hours worked; (2) goals and action-step progress, including steps ticked off during the block; (3) reflections: weekly check-in journals, coach feedback, session notes, and how feeling and confidence went. Linked from the Training Block card, past blocks, and the hours table on This week. No AI is involved, so it costs nothing to run.
 
@@ -110,7 +110,7 @@ Texts go to the mobile number on each player's account. They're billed per 160-c
 | `CRON_SECRET` | Any long random string. It locks the reminder job so only your scheduler can run it. |
 | `APP_URL` | Optional. The app's address for links. Defaults to the Vercel production address. |
 
-Then something has to call the reminder job **every minute**, so reminders arrive right at the 15-minute mark:
+Then something has to call the reminder job **every minute**, so reminders arrive right at the one-hour mark:
 
 ```
 GET https://<your-app>/api/cron/reminders

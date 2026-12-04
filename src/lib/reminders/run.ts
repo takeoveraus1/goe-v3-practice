@@ -21,7 +21,7 @@ import { dueReminders } from "./plan";
  * in only once) – then send whatever is waiting. Players can't opt out, but
  * only tiers that include reminders get them.
  *
- * Reminders are due 15 minutes after a session ends, so run this every minute
+ * Reminders are due an hour after a session ends, so run this every minute
  * for them to arrive on time. Running it more often never sends anything twice.
  */
 

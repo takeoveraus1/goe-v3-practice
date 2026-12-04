@@ -103,9 +103,9 @@ test("an empty week can be filled by copying last week", async ({ page }) => {
 test("every player is reminded by email and text – there's nothing to turn off", async ({ page }) => {
   await login(page, "jordan@goe.test");
   await page.goto("/athlete/week");
-  await page.getByRole("link", { name: /Reminders by email and text, 15 min after each session/ }).click();
+  await page.getByRole("link", { name: /Reminders by email and text, 1 hour after each session/ }).click();
   await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
-  await expect(page.getByText("15 minutes after it ends", { exact: false })).toBeVisible();
+  await expect(page.getByText("1 hour after it ends", { exact: false })).toBeVisible();
   await expect(page.getByText("jordan@goe.test")).toBeVisible();
   await expect(page.getByLabel("Mobile number")).toHaveValue("+61 491 570 156");
   // No way to opt out or pick a channel.
