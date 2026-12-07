@@ -198,7 +198,19 @@ function weekIsOver(progress: V3BlockView["progress"], week: number): boolean {
   return progress.currentWeek !== null && week < progress.currentWeek;
 }
 
-function TrainingBlockSection({ plan, today, base, viewerRole, features }: { plan: V3Plan; today: string; base: string; viewerRole: Role; features: ReadonlySet<Feature> }) {
+function TrainingBlockSection({
+  plan,
+  today,
+  base,
+  features,
+  canCheckIn,
+}: {
+  plan: V3Plan;
+  today: string;
+  base: string;
+  features: ReadonlySet<Feature>;
+  canCheckIn: boolean;
+}) {
   const showReports = features.has("reports");
   const block = plan.currentBlock ?? plan.nextBlock;
   const others = [...plan.blocks].reverse().filter((b) => b.id !== block?.id);
@@ -326,8 +338,8 @@ function TrainingBlockSection({ plan, today, base, viewerRole, features }: { pla
               ) : null}
             </div>
           </div>
-          {viewerRole === "athlete" && isCurrent && features.has("check_ins") ? (
-            <ButtonLink href="/athlete/check-ins/new" size="sm" variant={status.kind === "open" ? "primary" : "secondary"} className="shrink-0">
+          {canCheckIn && isCurrent && features.has("check_ins") ? (
+            <ButtonLink href={`${base}/check-ins/new`} size="sm" variant={status.kind === "open" ? "primary" : "secondary"} className="shrink-0">
               {status.kind === "open" ? `Check in for week ${status.week}` : "Open check-in"}
             </ButtonLink>
           ) : null}
@@ -536,12 +548,27 @@ function ActionStepsSection({ plan, today, base }: { plan: V3Plan; today: string
   );
 }
 
-export function PlanView({ plan, today, base, viewerRole, features }: { plan: V3Plan; today: string; base: string; viewerRole: Role; features: ReadonlySet<Feature> }) {
+export function PlanView({
+  plan,
+  today,
+  base,
+  viewerRole,
+  features,
+  canCheckIn = viewerRole === "athlete",
+}: {
+  plan: V3Plan;
+  today: string;
+  base: string;
+  viewerRole: Role;
+  features: ReadonlySet<Feature>;
+  /** Players check in for themselves; a consultant does it for the players they manage. */
+  canCheckIn?: boolean;
+}) {
   return (
     <div className="space-y-4">
       <GettingStarted plan={plan} base={base} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} />
-      <TrainingBlockSection plan={plan} today={today} base={base} viewerRole={viewerRole} features={features} />
+      <TrainingBlockSection plan={plan} today={today} base={base} features={features} canCheckIn={canCheckIn} />
       <RoadmapSection plan={plan} today={today} base={base} you={viewerRole === "athlete"} />
       <ActionStepsSection plan={plan} today={today} base={base} />
     </div>

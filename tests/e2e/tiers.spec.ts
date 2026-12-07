@@ -14,6 +14,7 @@ async function asCoach(browser: Browser, run: (page: import("@playwright/test").
 async function setPlan(browser: Browser, player: RegExp, tier: string, name: string) {
   await asCoach(browser, async (page) => {
     await page.getByRole("link", { name: player }).first().click();
+    await expect(page).toHaveURL(/\/coach\/athletes\//);
     await page.getByLabel("Plan", { exact: true }).selectOption(tier);
     await page.getByRole("button", { name: "Change plan" }).click();
     await expect(page.getByText(`Plan changed to ${name}.`)).toBeVisible();

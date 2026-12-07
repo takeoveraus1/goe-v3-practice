@@ -60,13 +60,24 @@ describe("deleteAccount", () => {
     expect(await count("select count(*) from v3_sessions where athlete_id = ?", mia)).toBe(miaBefore);
   });
 
-  it("deleting a coach keeps their players, just unlinked", async () => {
+  it("deleting a coach keeps their players, just unlinked – but removes the players they managed themselves", async () => {
     const coach = await idOf("coach@goe.test");
     const mia = await idOf("mia@goe.test");
+    // A player the coach added with no login of their own, with something in their plan.
+    const managed = crypto.randomUUID();
+    await db.$client.execute({
+      sql: "insert into users (id, email, name, password_hash, role) values (?, ?, 'Casey Managed', 'x', 'athlete')",
+      args: [managed, `managed-${managed}@players.goe.invalid`],
+    });
+    await db.$client.execute({ sql: "insert into athlete_profiles (user_id, coach_id, tier, managed) values (?, ?, 'goe_directed', 1)", args: [managed, coach] });
+    await db.$client.execute({ sql: "insert into v3_milestones (id, athlete_id, date, title) values (?, ?, '2027-03-01', 'Trials')", args: [crypto.randomUUID(), managed] });
+
     await deleteAccount(coach);
     expect(await count("select count(*) from users where id = ?", coach)).toBe(0);
     expect(await count("select count(*) from users where id = ?", mia)).toBe(1);
     expect(await count("select count(*) from athlete_profiles where coach_id is not null")).toBe(0);
     expect(await count("select count(*) from athlete_profiles where user_id = ?", mia)).toBe(1);
+    expect(await count("select count(*) from users where id = ?", managed)).toBe(0);
+    for (const [table, column] of ATHLETE_TABLES) expect(await count(`select count(*) from ${table} where ${column} = ?`, managed), table).toBe(0);
   });
 });

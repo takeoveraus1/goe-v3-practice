@@ -12,6 +12,7 @@ import { homePathFor } from "@/lib/auth/session-token";
 import { invalid, type FormState } from "@/lib/form-state";
 import { normalizePhone } from "@/lib/phone";
 import { hasFeature, isTier } from "@/config/tiers";
+import { isManagedEmail } from "@/lib/managed";
 
 const email = z
   .string()
@@ -30,7 +31,8 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
 
   const user = await db.query.users.findFirst({ where: eq(users.email, parsed.data.email) });
   const ok = user ? await verifyPassword(parsed.data.password, user.passwordHash) : await verifyAgainstDummy(parsed.data.password);
-  if (!user || !ok) return { error: "That email and password don't match an account." };
+  // Players a consultant manages have no login of their own.
+  if (!user || !ok || isManagedEmail(user.email)) return { error: "That email and password don't match an account." };
 
   await createSession({ userId: user.id, role: user.role });
   redirect(homePathFor(user.role));
@@ -63,6 +65,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     return { fieldErrors: { phone: message }, error: "Please fix the highlighted fields." };
   }
 
+  if (isManagedEmail(parsed.data.email)) return { fieldErrors: { email: "Enter a valid email address." }, error: "Please fix the highlighted fields." };
   const existing = await db.query.users.findFirst({ columns: { id: true }, where: eq(users.email, parsed.data.email) });
   if (existing) return { fieldErrors: { email: "An account with this email already exists." }, error: "Please fix the highlighted fields." };
 

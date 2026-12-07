@@ -47,12 +47,15 @@ export function SessionForm({
   blocks,
   defaults,
   cancelHref,
+  managed = false,
 }: {
   athleteId: string;
   sessionId?: string;
   blocks: SessionFormBlock[];
   defaults: SessionDefaults;
   cancelHref: string;
+  /** A consultant filling in the week for a player they manage (no reminders). */
+  managed?: boolean;
 }) {
   const { state, onSubmit, pending } = useFormAction(sessionId ? updateSession : addSession);
   const e = state.fieldErrors ?? {};
@@ -111,7 +114,11 @@ export function SessionForm({
               key={block.id}
               name="plannedCategoryIds"
               legend="Focus areas"
-              hint={`Optional. Which of your ${block.name} focus areas will this work on? Your reminder will mention them.`}
+              hint={
+                managed
+                  ? `Optional. Which ${block.name} focus areas will this work on?`
+                  : `Optional. Which of your ${block.name} focus areas will this work on? Your reminder will mention them.`
+              }
               multiple
               defaultValues={defaults.plannedCategoryIds}
               choices={block.categories.map((c) => ({ value: c.id, label: c.name }))}
@@ -136,7 +143,7 @@ export function SessionForm({
           ) : null}
         </div>
       </Section>
-      <FormFooter state={state} pending={pending} cancelHref={cancelHref} submitLabel={sessionId ? "Save changes" : "Add to my week"} />
+      <FormFooter state={state} pending={pending} cancelHref={cancelHref} submitLabel={sessionId ? "Save changes" : managed ? "Add to their week" : "Add to my week"} />
     </form>
   );
 }

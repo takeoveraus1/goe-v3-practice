@@ -4,8 +4,9 @@ import { requireCoachOfAthlete } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "Check-ins" };
 
-export default async function Page({ params }: PageProps<"/coach/athletes/[athleteId]/check-ins">) {
+export default async function Page({ params, searchParams }: PageProps<"/coach/athletes/[athleteId]/check-ins">) {
   const { athleteId } = await params;
-  await requireCoachOfAthlete(athleteId);
-  return <CheckInsBody athleteId={athleteId} base={`/coach/athletes/${athleteId}`} viewerRole="coach" />;
+  const { profile } = await requireCoachOfAthlete(athleteId);
+  const { saved } = await searchParams;
+  return <CheckInsBody athleteId={athleteId} base={`/coach/athletes/${athleteId}`} viewerRole="coach" canCheckIn={profile.managed} saved={saved} />;
 }

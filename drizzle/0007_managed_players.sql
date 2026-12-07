@@ -1,0 +1,1 @@
+ALTER TABLE `athlete_profiles` ADD `managed` integer DEFAULT false NOT NULL;

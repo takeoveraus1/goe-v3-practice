@@ -20,7 +20,8 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
   if (!plan) notFound();
   const since = addDays(day, -14);
   const primary = v3ArchetypeName(plan.profile?.primaryArchetype);
-  const unread = plan.blocks.reduce((n, b) => n + b.checkIns.filter((c) => !c.coachFeedback && c.date >= since).length, 0);
+  // Check-ins the consultant wrote themselves (for a player they manage) don't count as waiting for feedback.
+  const unread = profile.managed ? 0 : plan.blocks.reduce((n, b) => n + b.checkIns.filter((c) => !c.coachFeedback && c.date >= since).length, 0);
 
   return (
     <>
@@ -32,7 +33,7 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
         <Avatar name={plan.athlete.name} className="size-12 text-base" />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{plan.athlete.name}</h1>
-          <p className="text-sm text-ink-3">{plan.athlete.email}</p>
+          <p className="text-sm text-ink-3">{profile.managed ? "Managed by you · no login, no reminders" : plan.athlete.email}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {primary ? <Badge tone="accent">{primary}</Badge> : null}
@@ -43,7 +44,11 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
       </div>
       <div className="mb-5 rounded-xl border border-line bg-surface px-4 py-3">
         <ChangePlanForm athleteId={athleteId} tier={profile.tier} />
-        {!hasFeature(profile.tier, "check_ins") ? (
+        {profile.managed ? (
+          <p className="mt-2 text-xs text-ink-3">
+            You added this player, so you fill in everything for them – their schedule, session logs and weekly check-ins included.
+          </p>
+        ) : !hasFeature(profile.tier, "check_ins") ? (
           <p className="mt-2 text-xs text-ink-3">
             On the free profile the player can&apos;t use the schedule, reminders, check-ins or reports. You can still see and set up their plan.
           </p>

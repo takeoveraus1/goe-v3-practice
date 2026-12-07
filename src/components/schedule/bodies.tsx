@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SavedNotice } from "@/components/v3/saved-notice";
 import { CONFIDENCE_LABELS, FEELING_LABELS, SESSION_TYPE_META, reminderDelayText } from "@/config/schedule";
+import { isManagedPlayer } from "@/lib/managed-player";
 import { V3_VERSION_LABEL } from "@/config/v3";
 import type { Role, SessionType } from "@/db/schema";
 import { addDays, formatDate, formatTimeRange, isIsoDate, startOfWeek, weekDates } from "@/lib/dates";
@@ -184,7 +185,9 @@ export async function WeekBody({
   weekParam?: string | string[];
   saved?: string | string[];
 }) {
-  const canEdit = viewerRole === "athlete";
+  // A consultant plans and logs the week for a player they manage; otherwise it's the player's job.
+  const managed = await isManagedPlayer(athleteId);
+  const canEdit = viewerRole === "athlete" || managed;
   const now = await clock();
   const monday = weekFromParam(weekParam, now.date);
   const days = weekDates(monday);
@@ -198,7 +201,7 @@ export async function WeekBody({
     canEdit ? getMobileNumber(athleteId) : Promise.resolve(null),
     viewerFeatures({ role: viewerRole }, athleteId),
   ]);
-  const reminders = canEdit && features.has("reminders");
+  const reminders = canEdit && !managed && features.has("reminders");
   const weekBlocks = blocks.filter((b) => b.startDate <= sunday && b.endDate >= monday && b.categories.length > 0);
   const [weekHours, ...blockHours] = await Promise.all([
     hoursByCategory(athleteId, monday, sunday),
@@ -217,7 +220,11 @@ export async function WeekBody({
         <PageHeader
           eyebrow={V3_VERSION_LABEL}
           title={isCurrent ? "This week" : `Week of ${formatDate(monday, { day: "numeric", month: "long" })}`}
-          description="Plan your workouts, training and games for the week. After each one, log your hours and how it went."
+          description={
+            managed
+              ? "Plan their workouts, training and games for the week. After each one, log the hours and how it went."
+              : "Plan your workouts, training and games for the week. After each one, log your hours and how it went."
+          }
           action={
             <ButtonLink href={`${base}/new?date=${addDate}`}>
               <Plus className="size-4" aria-hidden />
@@ -344,7 +351,7 @@ export async function WeekBody({
             {canEdit ? (
               <>
                 {" "}
-                <Link href="/athlete/blocks/new" className="font-medium text-accent hover:underline">
+                <Link href={`${base.replace(/\/week$/, "")}/blocks/new`} className="font-medium text-accent hover:underline">
                   Set up a training block
                 </Link>
               </>
@@ -451,8 +458,8 @@ function LogSummary({ session, categories }: { session: WeekSession; categories:
 }
 
 export async function SessionBody({ sessionId, athleteId, viewerRole, base }: { sessionId: string; athleteId: string; viewerRole: Role; base: string }) {
-  const [{ session, block }, now] = await Promise.all([loadSession(sessionId, athleteId), clock()]);
-  const canEdit = viewerRole === "athlete";
+  const [{ session, block }, now, managed] = await Promise.all([loadSession(sessionId, athleteId), clock(), isManagedPlayer(athleteId)]);
+  const canEdit = viewerRole === "athlete" || managed;
   const categories = block?.categories ?? [];
   const status = sessionStatus(session, now);
   const focusNames = session.plannedCategoryIds.map((id) => categories.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n));
@@ -487,7 +494,9 @@ export async function SessionBody({ sessionId, athleteId, viewerRole, base }: { 
         <>
           {status === "planned" ? (
             <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-3">
-              This session hasn&apos;t finished yet. You can log it now – otherwise you&apos;ll get a reminder {reminderDelayText()} after it ends.
+              {managed
+                ? "This session hasn't finished yet. You can log it now, or come back once it's over."
+                : `This session hasn't finished yet. You can log it now – otherwise you'll get a reminder ${reminderDelayText()} after it ends.`}
             </p>
           ) : null}
           <LogForm
@@ -507,7 +516,7 @@ export async function SessionBody({ sessionId, athleteId, viewerRole, base }: { 
 }
 
 export async function SessionEditBody({ sessionId, athleteId, base }: { sessionId: string; athleteId: string; base: string }) {
-  const { session, blocks } = await loadSession(sessionId, athleteId);
+  const [{ session, blocks }, managed] = await Promise.all([loadSession(sessionId, athleteId), isManagedPlayer(athleteId)]);
   const back = `${base}/${session.id}`;
   return (
     <>
@@ -529,6 +538,7 @@ export async function SessionEditBody({ sessionId, athleteId, base }: { sessionI
           plannedCategoryIds: session.plannedCategoryIds,
         }}
         cancelHref={back}
+        managed={managed}
       />
       <div className="mt-8 border-t border-line pt-4">
         <DeleteSessionButtons sessionId={session.id} repeats={Boolean(session.seriesId)} />
@@ -538,7 +548,7 @@ export async function SessionEditBody({ sessionId, athleteId, base }: { sessionI
 }
 
 export async function NewSessionBody({ athleteId, base, dateParam }: { athleteId: string; base: string; dateParam?: string | string[] }) {
-  const [blocks, now] = await Promise.all([getScheduleBlocks(athleteId), clock()]);
+  const [blocks, now, managed] = await Promise.all([getScheduleBlocks(athleteId), clock(), isManagedPlayer(athleteId)]);
   const date = typeof dateParam === "string" && isIsoDate(dateParam) ? dateParam : now.date;
   const back = `${base}?week=${startOfWeek(date)}`;
   return (
@@ -546,13 +556,16 @@ export async function NewSessionBody({ athleteId, base, dateParam }: { athleteId
       <div className="mb-6">
         <BackLink href={back}>Back to the week</BackLink>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">Add a session</h1>
-        <p className="mt-1 text-sm text-ink-3">A workout, training session or game. You&apos;ll get a reminder to log it once it&apos;s over.</p>
+        <p className="mt-1 text-sm text-ink-3">
+          {managed ? "A workout, training session or game. Log it once it's over." : "A workout, training session or game. You'll get a reminder to log it once it's over."}
+        </p>
       </div>
       <SessionForm
         athleteId={athleteId}
         blocks={blocks}
         defaults={{ date, startTime: "17:00", endTime: "18:00", type: "training", title: null, plannedCategoryIds: [] }}
         cancelHref={back}
+        managed={managed}
       />
     </>
   );

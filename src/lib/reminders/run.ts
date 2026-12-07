@@ -82,7 +82,7 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
   if (athleteIds.length) {
     const [people, profiles, categories] = await Promise.all([
       db.query.users.findMany({ columns: { id: true, name: true, timeZone: true, phone: true }, where: inArray(users.id, athleteIds) }),
-      db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true }, where: inArray(athleteProfiles.userId, athleteIds) }),
+      db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true, managed: true }, where: inArray(athleteProfiles.userId, athleteIds) }),
       (() => {
         const blockIds = [...new Set(sessions.map((s) => s.blockId).filter((id): id is string => Boolean(id)))];
         return blockIds.length ? db.query.v3Categories.findMany({ where: inArray(v3Categories.blockId, blockIds) }) : Promise.resolve([]);
@@ -92,10 +92,12 @@ export async function runReminders(now: Date = new Date(), channels: Channels = 
     const categoriesOfBlock = (blockId: string | null) => categories.filter((c) => c.blockId === blockId).sort((a, b) => a.position - b.position).map((c) => c.name);
 
     const tierOf = new Map(profiles.map((p) => [p.userId, p.tier]));
+    // Players a consultant manages have no email or mobile of their own – the consultant logs for them.
+    const managed = new Set(profiles.filter((p) => p.managed).map((p) => p.userId));
 
     for (const person of people) {
       // Reminders are part of the paid tiers only (see src/config/tiers.ts).
-      if (!hasFeature(tierOf.get(person.id) ?? "free", "reminders")) continue;
+      if (!hasFeature(tierOf.get(person.id) ?? "free", "reminders") || managed.has(person.id)) continue;
       summary.athletesChecked++;
       // Texts need a mobile number; players without one yet are asked for it in the app.
       const wanted = policy.channels.filter((c) => c !== "sms" || Boolean(person.phone));

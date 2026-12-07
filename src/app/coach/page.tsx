@@ -1,6 +1,7 @@
 import { ChevronRight, Diamond, MessageSquare, PhoneCall, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AddManagedPlayerForm } from "@/components/coach/add-managed-player-form";
 import { InviteCode } from "@/components/coach/invite-code";
 import { Avatar, PageHeader } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -38,14 +39,16 @@ function checkInLabel(plan: V3Plan, today: string): { text: string; warn: boolea
   return { text: "", warn: false };
 }
 
-export default async function V3CoachHome() {
+export default async function V3CoachHome({ searchParams }: PageProps<"/coach">) {
   const coach = await requireCoach();
+  const { removed } = await searchParams;
   const today = await getToday();
   const [roster, profiles] = await Promise.all([
     getV3Roster(coach.id, today),
-    db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true }, where: eq(athleteProfiles.coachId, coach.id) }),
+    db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true, managed: true }, where: eq(athleteProfiles.coachId, coach.id) }),
   ]);
   const tierOf = new Map(profiles.map((p) => [p.userId, p.tier]));
+  const managedIds = new Set(profiles.filter((p) => p.managed).map((p) => p.userId));
   // Self-directed players get a 20-minute call after each block.
   const calls = roster
     .filter((plan) => tierOf.get(plan.athlete.id) === "self_directed")
@@ -64,7 +67,9 @@ export default async function V3CoachHome() {
       ),
     )
     .sort((a, b) => (a.review.date < b.review.date ? -1 : 1));
+  // Check-ins the consultant wrote themselves (for players they manage) don't need their feedback.
   const toRead = roster
+    .filter((plan) => !managedIds.has(plan.athlete.id))
     .flatMap((plan) =>
       plan.blocks.flatMap((block) =>
         block.checkIns.filter((c) => !c.coachFeedback && c.date >= feedbackSince).map((checkIn) => ({ plan, block, checkIn })),
@@ -80,6 +85,12 @@ export default async function V3CoachHome() {
         description="Each athlete's training block, what they're working on, how it's trending, and what's coming up."
       />
 
+      {removed === "1" ? (
+        <p role="status" className="mb-4 rounded-xl bg-good-soft px-4 py-2.5 text-sm text-good">
+          Player removed.
+        </p>
+      ) : null}
+
       {coach.inviteCode ? (
         <Card className="mb-4">
           <CardHeader title="Invite athletes" description="Athletes enter this code when they sign up (or on their plan page) to join your roster." />
@@ -88,6 +99,16 @@ export default async function V3CoachHome() {
           </CardBody>
         </Card>
       ) : null}
+
+      <Card className="mb-4">
+        <CardHeader
+          title="Add a player you manage"
+          description="For players you look after yourself. No email or login needed – you fill in everything for them, and nothing is sent to them."
+        />
+        <CardBody>
+          <AddManagedPlayerForm />
+        </CardBody>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -191,7 +212,7 @@ export default async function V3CoachHome() {
       {roster.length === 0 ? (
         <Card>
           <EmptyState icon={Users} title="No athletes yet">
-            Share your invite code above. Athletes appear here as soon as they join.
+            Share your invite code above, or add a player you manage. Athletes appear here as soon as they join.
           </EmptyState>
         </Card>
       ) : (
@@ -216,9 +237,10 @@ export default async function V3CoachHome() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{plan.athlete.name}</p>
                       <p className="truncate text-xs text-ink-3">{primary ? `${primary}${secondary ? ` / ${secondary}` : ""}` : "Archetype not set"}</p>
-                      <Badge tone={TIER_TONE[tier]} className="mt-1.5">
-                        {TIER_META[tier].name}
-                      </Badge>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <Badge tone={TIER_TONE[tier]}>{TIER_META[tier].name}</Badge>
+                        {managedIds.has(plan.athlete.id) ? <Badge>Managed by you</Badge> : null}
+                      </div>
                     </div>
                     {plan.currentBlock ? (
                       <p className="text-right text-lg font-semibold leading-none tabular">

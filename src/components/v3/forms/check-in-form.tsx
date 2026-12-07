@@ -30,6 +30,8 @@ const CHECKED: Record<V3Trend, string> = {
 
 /** The weekly check-in: each category trending up, staying the same or trending down. */
 export function V3CheckInForm({
+  athleteId,
+  cancelHref = "/athlete/check-ins",
   blockId,
   blockName,
   weeks,
@@ -37,6 +39,9 @@ export function V3CheckInForm({
   categories,
   existing,
 }: {
+  /** Set when a consultant fills it in for a player they manage. */
+  athleteId?: string;
+  cancelHref?: string;
   blockId: string;
   blockName: string;
   weeks: V3CheckInWeekOption[];
@@ -52,8 +57,9 @@ export function V3CheckInForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <input type="hidden" name="blockId" value={blockId} />
+      {athleteId ? <input type="hidden" name="athleteId" value={athleteId} /> : null}
       <Section
-        title={current ? `Update your week ${week} check-in` : `Week ${week} check-in`}
+        title={current ? `Update ${athleteId ? "the" : "your"} week ${week} check-in` : `Week ${week} check-in`}
         description={`${blockName}. Rate each focus area against last week.`}
         action={
           <Field label="Week" htmlFor="week" error={e.week} className="w-full shrink-0 sm:w-64">
@@ -106,13 +112,17 @@ export function V3CheckInForm({
           <Field
             label="Journal"
             htmlFor="notes"
-            hint="Optional. Write about any of your focus areas – what went well, what didn't, what you noticed, what you'll try next."
+            hint={
+              athleteId
+                ? "Optional. Anything about the focus areas this week – what went well, what didn't, what you noticed, what to try next."
+                : "Optional. Write about any of your focus areas – what went well, what didn't, what you noticed, what you'll try next."
+            }
           >
             <Textarea id="notes" name="notes" rows={5} defaultValue={current?.notes ?? ""} placeholder="How did this week go?" />
           </Field>
         </div>
       </Section>
-      <FormFooter state={state} pending={pending} cancelHref="/athlete/check-ins" submitLabel={current ? "Update check-in" : "Save check-in"} />
+      <FormFooter state={state} pending={pending} cancelHref={cancelHref} submitLabel={current ? "Update check-in" : "Save check-in"} />
     </form>
   );
 }

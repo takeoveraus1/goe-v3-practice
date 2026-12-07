@@ -38,7 +38,7 @@ export function AccountBody({ user, tier }: { user: SessionUser; tier: Tier | nu
           title="Delete my account"
           description={
             user.role === "coach"
-              ? "Deletes your login for good. Your players stay on the platform with all their plans, but won't be linked to you any more."
+              ? "Deletes your login for good. Players who signed up themselves stay on the platform with all their plans, but won't be linked to you any more. Players you added and manage yourself are deleted with your account."
               : "Deletes your login and everything in it for good: your profile, training blocks, check-ins, goals, schedule, session notes and reports. This can't be undone."
           }
         />

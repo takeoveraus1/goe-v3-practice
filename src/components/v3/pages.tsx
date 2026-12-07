@@ -13,6 +13,7 @@ import { getV3Plan } from "@/lib/v3/data";
 import { CheckInHistory } from "./check-in-history";
 import { V3BlockForm, type V3BlockDefaults } from "./forms/block-form";
 import { V3CheckInForm } from "./forms/check-in-form";
+import { isManagedPlayer } from "@/lib/managed-player";
 import { DeleteBlockButton } from "./forms/delete-block-button";
 import { V3GoalsForm, type V3GoalDefaults } from "./forms/goals-form";
 import { V3ProfileForm } from "./forms/profile-form";
@@ -67,12 +68,14 @@ export async function PlanBody({
   header,
   footer,
 }: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
-  const [loaded, features] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId)]);
+  const [loaded, features, managed] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId), isManagedPlayer(athleteId)]);
+  // Players check in for themselves; a consultant does it for the players they manage.
+  const canCheckIn = viewerRole === "athlete" || managed;
   return (
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
-      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} />
+      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} canCheckIn={canCheckIn} />
       {footer}
     </>
   );
@@ -177,7 +180,13 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
   );
 }
 
-export async function CheckInsBody({ athleteId, viewerRole, saved }: BodyProps & { viewerRole: Role; saved?: string | string[] }) {
+export async function CheckInsBody({
+  athleteId,
+  base,
+  viewerRole,
+  saved,
+  canCheckIn = viewerRole === "athlete",
+}: BodyProps & { viewerRole: Role; saved?: string | string[]; /** Players check in for themselves; a consultant does it for players they manage. */ canCheckIn?: boolean }) {
   const { plan, today } = await loadPlan(athleteId);
   const block = plan.currentBlock;
   return (
@@ -194,8 +203,8 @@ export async function CheckInsBody({ athleteId, viewerRole, saved }: BodyProps &
               <CheckInStatusLine block={block} today={today} />
             </div>
           </div>
-          {viewerRole === "athlete" ? (
-            <ButtonLink href="/athlete/check-ins/new" variant={block.checkInStatus.kind === "open" ? "primary" : "secondary"}>
+          {canCheckIn ? (
+            <ButtonLink href={`${base}/check-ins/new`} variant={block.checkInStatus.kind === "open" ? "primary" : "secondary"}>
               {block.checkInStatus.kind === "open" ? `Check in for week ${block.checkInStatus.week}` : "Open check-in"}
             </ButtonLink>
           ) : null}
@@ -206,8 +215,22 @@ export async function CheckInsBody({ athleteId, viewerRole, saved }: BodyProps &
   );
 }
 
-/** The athlete's own check-in form for the current block (or the one that just finished). */
-export async function NewCheckInBody({ athleteId, requestedWeek }: { athleteId: string; requestedWeek?: string | string[] }) {
+/**
+ * The weekly check-in form for the current block (or the one that just finished).
+ * Players fill in their own; a consultant fills it in for a player they manage.
+ */
+export async function NewCheckInBody({
+  athleteId,
+  requestedWeek,
+  base = "/athlete",
+  forConsultant = false,
+}: {
+  athleteId: string;
+  requestedWeek?: string | string[];
+  /** The player's dashboard in the viewer's area. */
+  base?: string;
+  forConsultant?: boolean;
+}) {
   const { plan, today } = await loadPlan(athleteId);
   // Allow catching up on the last week for 7 days after a block finishes.
   const block = plan.currentBlock ?? [...plan.blocks].reverse().find((b) => b.progress.phase === "past" && b.endDate >= addDays(today, -7)) ?? null;
@@ -215,9 +238,9 @@ export async function NewCheckInBody({ athleteId, requestedWeek }: { athleteId: 
   if (!block) {
     return (
       <>
-        <EditHeader base="/athlete/check-ins" backLabel="Back to check-ins" title="Weekly check-in" />
+        <EditHeader base={`${base}/check-ins`} backLabel="Back to check-ins" title="Weekly check-in" />
         <Card>
-          <EmptyState icon={NotebookPen} title="No training block running" action={<ButtonLink href="/athlete/blocks/new">Set up a block</ButtonLink>}>
+          <EmptyState icon={NotebookPen} title="No training block running" action={<ButtonLink href={`${base}/blocks/new`}>Set up a block</ButtonLink>}>
             {plan.nextBlock
               ? `Check-ins start when ${plan.nextBlock.name} does (${formatDate(plan.nextBlock.startDate, { weekday: "short", day: "numeric", month: "short" })}).`
               : "Check-ins happen during a training block."}
@@ -240,8 +263,15 @@ export async function NewCheckInBody({ athleteId, requestedWeek }: { athleteId: 
 
   return (
     <>
-      <EditHeader base="/athlete/check-ins" backLabel="Back to check-ins" title="Weekly check-in" description="Once a week: is each focus area trending up, staying the same, or trending down?" />
+      <EditHeader
+        base={`${base}/check-ins`}
+        backLabel="Back to check-ins"
+        title={forConsultant ? `Weekly check-in for ${plan.athlete.name}` : "Weekly check-in"}
+        description="Once a week: is each focus area trending up, staying the same, or trending down?"
+      />
       <V3CheckInForm
+        athleteId={forConsultant ? athleteId : undefined}
+        cancelHref={`${base}/check-ins`}
         blockId={block.id}
         blockName={block.name}
         weeks={weeks}

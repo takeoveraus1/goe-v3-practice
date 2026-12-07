@@ -142,6 +142,15 @@ describe("runReminders", () => {
     expect(channels.email.sent).toHaveLength(0);
   });
 
+  it("sends nothing for a player the consultant manages (no email or login of their own)", async () => {
+    await db.update(schema.athleteProfiles).set({ managed: true }).where(eq(schema.athleteProfiles.userId, alex));
+    await addSession(alex, "18:30");
+    const channels = fakeChannels();
+    expect(await runReminders(NOW, channels)).toMatchObject({ athletesChecked: 0, queued: 0, sent: 0 });
+    expect(channels.email.sent).toHaveLength(0);
+    expect(channels.sms.sent).toHaveLength(0);
+  });
+
   it("doesn't remind about a session that's already logged", async () => {
     const logged = await addSession(alex, "18:00");
     await db.insert(schema.v3SessionLogs).values({ sessionId: logged, completed: true, loggedAt: Date.now() });

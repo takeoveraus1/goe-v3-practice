@@ -49,6 +49,11 @@ export const athleteProfiles = sqliteTable(
     coachId: text("coach_id").references(() => users.id, { onDelete: "set null" }),
     /** Subscription tier – decides which features the player can open. See src/config/tiers.ts. */
     tier: text("tier", { enum: TIERS }).notNull().default("free"),
+    /**
+     * A player the consultant added and looks after themselves: no email, no login,
+     * no reminders. The consultant fills everything in, weekly check-ins included.
+     */
+    managed: integer("managed", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("athlete_profiles_coach_idx").on(t.coachId)],

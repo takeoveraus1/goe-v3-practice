@@ -2,8 +2,9 @@
 
 /**
  * GOE Platform – Version 3 Practice. All plan writes. Athletes edit their own
- * plan; a coach can edit the plan of any athlete on their roster. Only the
- * athlete submits weekly check-ins, and only the coach leaves feedback.
+ * plan; a coach can edit the plan of any athlete on their roster. Athletes submit
+ * their own weekly check-ins (a coach does it for players they manage), and only
+ * the coach leaves feedback.
  */
 import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -35,7 +36,8 @@ import {
   v3Milestones,
   v3Profiles,
 } from "@/db/schema";
-import { authorizeAthleteAccess, requireAthlete, requireCoach, type SessionUser } from "@/lib/auth/dal";
+import { authorizeAthleteAccess, getCurrentUser, requireCoach, type SessionUser } from "@/lib/auth/dal";
+import { isManagedPlayer } from "@/lib/managed-player";
 import { formatDate, isIsoDate } from "@/lib/dates";
 import { invalid, type FormState } from "@/lib/form-state";
 import { today } from "@/lib/today";
@@ -395,10 +397,18 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
 
 const TREND_KEYS: ReadonlySet<string> = new Set(V3_TRENDS.map((t) => t.key));
 
+/**
+ * A player's weekly check-in. Players check in for themselves; a consultant can do
+ * it for a player they manage (one they added, with no login of their own).
+ */
 export async function saveV3CheckIn(_prev: FormState, formData: FormData): Promise<FormState> {
-  const athlete = await requireAthlete();
-  const blocked = await featureBlocked(athlete, athlete.id, "check_ins");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const athleteId = user.role === "athlete" ? user.id : str(formData, "athleteId");
+  if (user.role === "coach" && !((await authorizeAthleteAccess(athleteId)) && (await isManagedPlayer(athleteId)))) return NOT_ALLOWED;
+  const blocked = await featureBlocked(user, athleteId, "check_ins");
   if (blocked) return { error: blocked };
+  const athlete = { id: athleteId };
   const blockId = str(formData, "blockId");
   const week = Number(str(formData, "week"));
   const notes = str(formData, "notes").slice(0, 2000) || null;
@@ -443,7 +453,7 @@ export async function saveV3CheckIn(_prev: FormState, formData: FormData): Promi
   });
 
   revalidateV3();
-  redirect(`/athlete/check-ins?saved=${week}`);
+  redirect(user.role === "coach" ? `/coach/athletes/${athleteId}/check-ins?saved=${week}` : `/athlete/check-ins?saved=${week}`);
 }
 
 // ── Coach feedback on a check-in ────────────────────────────────────────────

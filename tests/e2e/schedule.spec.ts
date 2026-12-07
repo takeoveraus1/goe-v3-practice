@@ -40,7 +40,7 @@ test("a player adds a session, logs hours and a journal, then edits and deletes 
   await page.getByRole("button", { name: "Add to my week" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/athlete/week\\?week=${mondayOf(yesterday)}&saved=added`));
-  await expect(page.getByText("Session added to your week.")).toBeVisible();
+  await expect(page.getByText("Session added to the week.")).toBeVisible();
   const row = page.getByRole("link", { name: /E2E shooting session/ });
   await expect(row).toContainText("6:00–7:00 am · Workout · Catch & shoot rhythm");
   await expect(row).toContainText("Log it");
