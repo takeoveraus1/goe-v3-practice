@@ -43,12 +43,20 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
         </div>
       </div>
       <div className="mb-5 rounded-xl border border-line bg-surface px-4 py-3">
-        <ChangePlanForm athleteId={athleteId} tier={profile.tier} />
         {profile.managed ? (
-          <p className="mt-2 text-xs text-ink-3">
-            You added this player, so you fill in everything for them – their schedule, session logs and weekly check-ins included.
-          </p>
-        ) : !hasFeature(profile.tier, "check_ins") ? (
+          <>
+            <p className="text-sm">
+              <span className="text-ink-3">Plan</span> <span className="font-medium">Full access</span>
+              <span className="text-ink-3"> · everything on the platform</span>
+            </p>
+            <p className="mt-2 text-xs text-ink-3">
+              You added this player, so you fill in everything for them – their schedule, session logs and weekly check-ins included.
+            </p>
+          </>
+        ) : (
+          <ChangePlanForm athleteId={athleteId} tier={profile.tier} />
+        )}
+        {!profile.managed && !hasFeature(profile.tier, "check_ins") ? (
           <p className="mt-2 text-xs text-ink-3">
             On the free profile the player can&apos;t use the schedule, reminders, check-ins or reports. You can still see and set up their plan.
           </p>

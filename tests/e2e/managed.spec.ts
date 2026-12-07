@@ -9,14 +9,17 @@ test("a consultant adds a player they manage, fills in their plan, and removes t
   const name = `Casey Managed ${Date.now() % 100000}`;
   await login(page, "coach@goe.test");
 
-  // Just a name and a plan.
+  // Just a name – no email, and no plan to pick.
   await page.getByLabel("Player's name").fill(name);
-  await expect(page.getByLabel("Their plan")).toHaveValue("goe_directed");
+  await expect(page.getByLabel("Their plan")).toHaveCount(0);
   await page.getByRole("button", { name: "Add player" }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/?]+\?saved=player-added$/);
   await expect(page.getByText("Player added.", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await expect(page.getByText("Managed by you · no login, no reminders")).toBeVisible();
+  // Full access to everything, and no plan to change.
+  await expect(page.getByText("Full access", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change plan" })).toHaveCount(0);
   const base = new URL(page.url()).pathname;
 
   // A training block starting this week.
@@ -55,6 +58,7 @@ test("a consultant adds a player they manage, fills in their plan, and removes t
   await page.goto("/coach");
   const card = page.getByRole("link", { name: new RegExp(name) }).last();
   await expect(card).toContainText("Managed by you");
+  await expect(card).toContainText("Full access");
   await expect(page.getByRole("link", { name: new RegExp(`${name} Week 1`) })).toHaveCount(0);
 
   // Remove them.
@@ -75,6 +79,7 @@ test("players who signed up themselves still check in and plan for themselves", 
   await expect(page.getByText("jordan@goe.test")).toBeVisible();
   await expect(page.getByRole("link", { name: /Check in for week/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove player" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change plan" })).toBeVisible();
 
   const checkIn = await page.goto(`${base}/check-ins/new`);
   expect(checkIn?.status()).toBe(404);

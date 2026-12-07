@@ -1,3 +1,5 @@
+import type { Tier } from "@/config/tiers";
+
 /**
  * Players a consultant adds and looks after themselves ("managed players").
  * They have no email of their own and can't log in. The account still needs a
@@ -18,3 +20,9 @@ export function isManagedEmail(email: string): boolean {
 export function shownEmail(email: string): string | null {
   return isManagedEmail(email) ? null : email;
 }
+
+/**
+ * Players a consultant manages get full access to everything on the platform –
+ * there's no plan to pick. Stored as the top plan so every feature check passes.
+ */
+export const MANAGED_TIER = "goe_directed" satisfies Tier;

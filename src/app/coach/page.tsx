@@ -103,7 +103,7 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
       <Card className="mb-4">
         <CardHeader
           title="Add a player you manage"
-          description="For players you look after yourself. No email or login needed – you fill in everything for them, and nothing is sent to them."
+          description="For players you look after yourself. Just their name – no email, login or plan needed. They get full access to everything, you fill it all in, and nothing is sent to them."
         />
         <CardBody>
           <AddManagedPlayerForm />
@@ -238,8 +238,14 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
                       <p className="truncate font-semibold">{plan.athlete.name}</p>
                       <p className="truncate text-xs text-ink-3">{primary ? `${primary}${secondary ? ` / ${secondary}` : ""}` : "Archetype not set"}</p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <Badge tone={TIER_TONE[tier]}>{TIER_META[tier].name}</Badge>
-                        {managedIds.has(plan.athlete.id) ? <Badge>Managed by you</Badge> : null}
+                        {managedIds.has(plan.athlete.id) ? (
+                          <>
+                            <Badge tone="warn">Full access</Badge>
+                            <Badge>Managed by you</Badge>
+                          </>
+                        ) : (
+                          <Badge tone={TIER_TONE[tier]}>{TIER_META[tier].name}</Badge>
+                        )}
                       </div>
                     </div>
                     {plan.currentBlock ? (
