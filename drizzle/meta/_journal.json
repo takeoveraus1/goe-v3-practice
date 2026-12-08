@@ -64,6 +64,13 @@
       "when": 1796622203389,
       "tag": "0008_managed_full_access",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796701242836,
+      "tag": "0009_player_details_and_files",
+      "breakpoints": true
     }
   ]
 }

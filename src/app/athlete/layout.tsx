@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarDays, ClipboardList, NotebookPen } from "lucide-react";
+import { BadgeCheck, BookUser, CalendarDays, ClipboardList, NotebookPen } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { reportTimeZone } from "@/app/actions/reminders";
 import type { NavItem } from "@/components/shell/nav-link";
@@ -18,12 +18,13 @@ function navFor(tier: Tier): NavItem[] {
       label: "Dashboard",
       icon: <ClipboardList aria-hidden />,
       exact: true,
-      alsoMatches: ["/athlete/profile", "/athlete/goals", "/athlete/roadmap", "/athlete/blocks"],
+      alsoMatches: ["/athlete/profile", "/athlete/goals", "/athlete/roadmap", "/athlete/blocks", "/athlete/about"],
     },
     ...(hasFeature(tier, "schedule")
       ? [{ href: "/athlete/week", label: "This week", icon: <CalendarDays aria-hidden />, alsoMatches: ["/athlete/reminders"] }]
       : []),
     ...(hasFeature(tier, "check_ins") ? [{ href: "/athlete/check-ins", label: "Check-ins", icon: <NotebookPen aria-hidden /> }] : []),
+    ...(hasFeature(tier, "contacts") ? [{ href: "/athlete/contacts", label: "Contacts", icon: <BookUser aria-hidden /> }] : []),
     { href: "/athlete/plan", label: "My plan", icon: <BadgeCheck aria-hidden /> },
   ];
 }

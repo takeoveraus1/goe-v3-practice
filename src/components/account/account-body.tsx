@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/shell/app-shell";
 import { DEMO_ACCOUNTS } from "@/config/demo";
@@ -28,6 +29,14 @@ export function AccountBody({ user, tier }: { user: SessionUser; tier: Tier | nu
             {row("Account type", user.role === "coach" ? "Coach" : "Player")}
             {tier ? row("Plan", TIER_META[tier].name) : null}
           </dl>
+          {user.role === "athlete" ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <p className="text-sm text-ink-3">Date of birth, socials, school, team and a parent or guardian.</p>
+              <ButtonLink href="/athlete/about" variant="secondary" size="sm">
+                About me
+              </ButtonLink>
+            </div>
+          ) : null}
         </CardBody>
       </Card>
 
@@ -39,7 +48,7 @@ export function AccountBody({ user, tier }: { user: SessionUser; tier: Tier | nu
           description={
             user.role === "coach"
               ? "Deletes your login for good. Players who signed up themselves stay on the platform with all their plans, but won't be linked to you any more. Players you added and manage yourself are deleted with your account."
-              : "Deletes your login and everything in it for good: your profile, training blocks, check-ins, goals, schedule, session notes and reports. This can't be undone."
+              : "Deletes your login and everything in it for good: your profile and details, training blocks, check-ins, goals, schedule, session notes, reports and contacts files. This can't be undone."
           }
         />
         <CardBody>

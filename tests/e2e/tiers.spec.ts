@@ -73,7 +73,11 @@ test("the coach changes a player's plan and their access follows straight away",
   await page.getByRole("radio", { name: /^No subscription Free profile/ }).check({ force: true });
   await page.getByLabel("Coach invite code (optional)").fill("GOEDEMO");
   await page.getByRole("button", { name: /Create account/ }).click();
+  // New players are asked about themselves first; they can skip it.
+  await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page).toHaveURL(/\/athlete$/);
+  await expect(page.getByText("Tell us about you")).toBeVisible();
   await expect(page.getByRole("link", { name: "This week" })).toHaveCount(0);
 
   // The coach sees the plan on the roster and moves Casey to Self-directed.
@@ -84,7 +88,7 @@ test("the coach changes a player's plan and their access follows straight away",
 
   // Casey now has the schedule and check-ins – and is asked for a mobile for reminders.
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "This week", "Check-ins", "My plan"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "This week", "Check-ins", "Contacts", "My plan"]);
   await expect(page.getByText("Add your mobile number")).toBeVisible();
   await page.getByRole("link", { name: "This week" }).first().click();
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();

@@ -13,12 +13,15 @@ import { EndOfBlockCallCard } from "@/components/tiers/end-of-block-call";
 import { UpgradeNudge } from "@/components/tiers/upgrade-nudge";
 import { hasFeature } from "@/config/tiers";
 import { endOfBlockCall } from "@/lib/calls";
+import { DetailsPrompt } from "@/components/details/details-view";
+import { detailsAreEmpty } from "@/lib/player-details";
+import { getPlayerDetails } from "@/lib/player-details-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function V3AthleteDashboard({ searchParams }: PageProps<"/athlete">) {
   const user = await requireAthlete();
-  const [{ saved }, phone, tier] = await Promise.all([searchParams, getMobileNumber(user.id), getAthleteTier(user.id)]);
+  const [{ saved }, phone, tier, details] = await Promise.all([searchParams, getMobileNumber(user.id), getAthleteTier(user.id), getPlayerDetails(user.id)]);
   const reminders = hasFeature(tier, "reminders");
   return (
     <PlanBody
@@ -37,6 +40,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
             title={`Hey ${plan.athlete.name.split(" ")[0]}`}
             description="Who you are as a player, your training block, where you're heading, and the steps to get there."
           />
+          {detailsAreEmpty(details) ? <DetailsPrompt /> : null}
           {reminders && !phone ? <MobileNumberPrompt /> : null}
           {call ? <EndOfBlockCallCard call={call} today={today} reportHref={`/athlete/blocks/${call.block.id}/report`} /> : null}
           {!plan.coach ? (

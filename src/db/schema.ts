@@ -1,5 +1,7 @@
 import { relations, sql } from "drizzle-orm";
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { CONTACT_FILE_KINDS } from "../config/files";
+import { HANDS } from "../config/player-details";
 import { TIERS } from "../config/tiers";
 
 /**
@@ -329,6 +331,66 @@ export const v3Notifications = sqliteTable(
   (t) => [uniqueIndex("v3_notifications_dedupe_idx").on(t.dedupeKey), index("v3_notifications_status_idx").on(t.status)],
 );
 
+// ── About the player ────────────────────────────────────────────────────────
+
+/**
+ * Basic details a player adds after signing up (all optional): date of birth,
+ * where they're based, school and team, socials and highlights, and a parent or
+ * guardian to contact for players under 18.
+ */
+export const playerDetails = sqliteTable("player_details", {
+  athleteId: text("athlete_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** YYYY-MM-DD */
+  dateOfBirth: text("date_of_birth"),
+  /** e.g. "Parramatta, NSW" */
+  basedIn: text("based_in"),
+  heightCm: integer("height_cm"),
+  hand: text("hand", { enum: HANDS }),
+  /** Keys from PLAYER_POSITIONS. */
+  positions: text("positions", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+  school: text("school"),
+  /** The year they finish school ("class of"). */
+  schoolFinishYear: integer("school_finish_year"),
+  team: text("team"),
+  /** Handles without the @. */
+  instagram: text("instagram"),
+  xHandle: text("x_handle"),
+  highlightsUrl: text("highlights_url"),
+  guardianName: text("guardian_name"),
+  /** E.164, like users.phone. */
+  guardianPhone: text("guardian_phone"),
+  guardianEmail: text("guardian_email"),
+  updatedAt: integer("updated_at", { mode: "number" }),
+  updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+/**
+ * Files a player keeps on the platform – for now, their contact list of coaches,
+ * scouts and recruiters. Small files (up to 4 MB) kept in the database itself, so
+ * no separate file storage service is needed.
+ */
+export const playerFiles = sqliteTable(
+  "player_files",
+  {
+    id: id(),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: CONTACT_FILE_KINDS }).notNull().default("contacts"),
+    /** The file's name as uploaded (cleaned up). */
+    name: text("name").notNull(),
+    /** Decided from the file's extension, never taken from the browser. */
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    data: blob("data", { mode: "buffer" }).notNull(),
+    uploadedBy: text("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("player_files_athlete_idx").on(t.athleteId, t.kind)],
+);
+
 export const usersRelations = relations(users, ({ one }) => ({
   athleteProfile: one(athleteProfiles, { fields: [users.id], references: [athleteProfiles.userId] }),
 }));
@@ -390,3 +452,5 @@ export type V3Session = typeof v3Sessions.$inferSelect;
 export type V3SessionLog = typeof v3SessionLogs.$inferSelect;
 export type V3SessionHours = typeof v3SessionHours.$inferSelect;
 export type V3Notification = typeof v3Notifications.$inferSelect;
+export type PlayerDetails = typeof playerDetails.$inferSelect;
+export type PlayerFile = typeof playerFiles.$inferSelect;

@@ -98,7 +98,8 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
   });
 
   await createSession({ userId, role });
-  redirect(role === "athlete" ? "/athlete" : "/coach");
+  // New players add their basic details first (they can skip it).
+  redirect(role === "athlete" ? "/athlete/about?welcome=1" : "/coach");
 }
 
 export async function logout(): Promise<void> {

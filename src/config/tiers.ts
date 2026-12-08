@@ -12,7 +12,7 @@ export const TIERS = ["free", "self_directed", "goe_directed"] as const;
 export type Tier = (typeof TIERS)[number];
 
 /** App features that depend on the tier. Profile, archetype, roadmap, goals and training blocks are for everyone. */
-export const FEATURES = ["schedule", "reminders", "check_ins", "reports"] as const;
+export const FEATURES = ["schedule", "reminders", "check_ins", "reports", "contacts"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export const FEATURE_NAME: Record<Feature, string> = {
@@ -20,6 +20,7 @@ export const FEATURE_NAME: Record<Feature, string> = {
   reminders: "Session reminders",
   check_ins: "Weekly check-ins and journal",
   reports: "The end-of-block report",
+  contacts: "Your contacts list",
 };
 
 export interface TierMeta {
@@ -38,7 +39,7 @@ export interface TierMeta {
   features: readonly Feature[];
 }
 
-const SELF_DIRECTED_FEATURES: readonly Feature[] = ["schedule", "reminders", "check_ins", "reports"];
+const SELF_DIRECTED_FEATURES: readonly Feature[] = ["schedule", "reminders", "check_ins", "reports", "contacts"];
 
 export const TIER_META: Record<Tier, TierMeta> = {
   free: {
@@ -47,7 +48,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
     weeklyPrice: 0,
     priceNote: "Stays in the system",
     who: "Clients who opt out of paying, and players we manage directly (e.g. pros)",
-    included: ["Profile, archetype and history kept", "Your consultant can still see and direct your work", "No reminders, check-ins or reports"],
+    included: ["Profile, archetype and history kept", "Your consultant can still see and direct your work", "No reminders, check-ins, reports or contacts list"],
     consultantTime: "No ongoing consultant time",
     features: [],
   },
@@ -62,6 +63,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
       "Reminders after every session to log hours per focus area",
       "Weekly check-ins and journal",
       "Automated end-of-block report (PDF)",
+      "Keep your contacts list of coaches, scouts and recruiters (upload a spreadsheet or document)",
       "Technical support",
       "20-minute call with your consultant after each block to set up the next one",
     ],

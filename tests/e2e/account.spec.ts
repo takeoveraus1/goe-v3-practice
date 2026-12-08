@@ -12,7 +12,7 @@ test("a player deletes their own test account @mobile", async ({ page }) => {
   await page.getByLabel("Password").fill("dummy-password");
   await page.getByRole("radio", { name: /^No subscription Free profile/ }).check({ force: true });
   await page.getByRole("button", { name: /Create account/ }).click();
-  await expect(page).toHaveURL(/\/athlete$/);
+  await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
 
   await page.getByRole("link", { name: "Your account" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();

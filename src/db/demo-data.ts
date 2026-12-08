@@ -15,11 +15,14 @@ import { hashPassword } from "../lib/auth/password";
 import { db } from "./index";
 import { seedDemoPlans, wipePlans } from "./demo-plans";
 import { seedDemoSchedules, topUpDemoPhones } from "./demo-schedule";
-import { athleteProfiles, users } from "./schema";
+import { topUpDemoDetails } from "./demo-details";
+import { athleteProfiles, playerDetails, playerFiles, users } from "./schema";
 
 /** Deletes every row in every table. */
 export async function wipeDatabase() {
   await wipePlans();
+  await db.delete(playerFiles);
+  await db.delete(playerDetails);
   await db.delete(athleteProfiles);
   await db.delete(users);
 }
@@ -51,4 +54,5 @@ export async function seedDemoData(today: string): Promise<void> {
   await seedDemoPlans(today);
   await seedDemoSchedules(today);
   await topUpDemoPhones();
+  await topUpDemoDetails(today);
 }

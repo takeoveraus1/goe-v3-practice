@@ -41,8 +41,26 @@ test("a new athlete signs up and joins their coach with the invite code", async 
   await expect(page.getByText("Enter your mobile number.")).toBeVisible();
   await page.getByLabel("Mobile number").fill("0491 570 110");
   await page.getByRole("button", { name: /Create account/ }).click();
-  await expect(page).toHaveURL(/\/athlete$/);
+
+  // First, a few basics about them.
+  await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
+  await expect(page.getByRole("heading", { name: "Welcome, Riley! Tell us about you" })).toBeVisible();
+  await page.getByLabel("Date of birth").fill("2009-05-20");
+  await page.getByLabel("Instagram").fill("not a handle!");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByText("That doesn't look like an Instagram handle.", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Date of birth")).toHaveValue("2009-05-20");
+  await page.getByLabel("Instagram").fill("https://www.instagram.com/riley.park.demo/");
+  await page.getByLabel("X (Twitter)").fill("@rileypark_demo");
+  await page.getByText("Point guard").click();
+  await page.getByLabel("School", { exact: true }).fill("Demo High");
+  await page.getByLabel("Parent or guardian's name").fill("Alex Park");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+
+  await expect(page).toHaveURL(/\/athlete\?saved=details$/);
+  await expect(page.getByText("Details saved.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Hey Riley" })).toBeVisible();
+  await expect(page.getByText("Tell us about you")).toHaveCount(0);
   await expect(page.getByText("Set up the plan in this order")).toBeVisible();
 
   await page.getByLabel("Coach invite code").fill("goedemo");

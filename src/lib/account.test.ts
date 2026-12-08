@@ -25,6 +25,8 @@ const ATHLETE_TABLES = [
   ["v3_milestones", "athlete_id"],
   ["v3_sessions", "athlete_id"],
   ["v3_notifications", "athlete_id"],
+  ["player_details", "athlete_id"],
+  ["player_files", "athlete_id"],
 ] as const;
 
 async function count(sql: string, ...args: string[]): Promise<number> {
@@ -45,6 +47,12 @@ describe("deleteAccount", () => {
     const mia = await idOf("mia@goe.test");
     expect(await count("select count(*) from v3_sessions where athlete_id = ?", jordan)).toBeGreaterThan(0);
     const miaBefore = await count("select count(*) from v3_sessions where athlete_id = ?", mia);
+    // Their About me details (from the demo data) and an uploaded contacts list.
+    expect(await count("select count(*) from player_details where athlete_id = ?", jordan)).toBe(1);
+    await db.$client.execute({
+      sql: "insert into player_files (id, athlete_id, name, content_type, size, data, uploaded_by) values (?, ?, 'contacts.csv', 'text/csv', 4, ?, ?)",
+      args: [crypto.randomUUID(), jordan, new Uint8Array([110, 97, 109, 101]), jordan],
+    });
 
     await deleteAccount(jordan);
 
