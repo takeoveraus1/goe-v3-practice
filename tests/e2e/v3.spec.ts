@@ -142,6 +142,9 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   await v3Login(page, "tom@goe.test");
   await expect(page.getByText("Set up the plan in this order")).toBeVisible();
   await expect(page.getByRole("link", { name: /Identity & Archetype\s*Do this next/ })).toBeVisible();
+  // Tom is on the free profile: three parts to set up, and no Action Steps.
+  await expect(page.getByRole("link", { name: /Do this next|To do/ })).toHaveCount(3);
+  await expect(page.locator("main h2", { hasText: "Action Steps" })).toHaveCount(0);
 
   // 1. Identity & Archetype.
   await page.goto("/athlete/profile");
@@ -185,19 +188,12 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   await expect(page.getByText("Starting centre")).toBeVisible();
   await expect(page.getByText("U16 state trials")).toBeVisible();
 
-  // 4. Action Steps.
-  await page.goto("/athlete/goals");
-  await page.getByLabel("Goal", { exact: true }).first().fill("Make the U16 state team");
-  await page.getByLabel("Step 1", { exact: true }).first().fill("Get the wrist cleared");
-  await page.getByRole("button", { name: "Add step" }).first().click();
-  await page.getByLabel("Step 2", { exact: true }).first().fill("Block 2 shots a game in scrimmages");
-  await page.getByRole("button", { name: "Save goals" }).click();
-  await expect(page.getByText("Action Steps saved.")).toBeVisible();
-  await expect(page.getByText("Make the U16 state team").first()).toBeVisible();
-  await expect(page.getByText("0/2 done")).toBeVisible();
-
-  // Everything's set up, so the getting-started guide is gone.
+  // Everything on the free profile is set up, so the getting-started guide is gone.
   await expect(page.getByText("Set up the plan in this order")).toHaveCount(0);
+
+  // Action Steps aren't part of the free profile.
+  await page.goto("/athlete/goals");
+  await expect(page.getByRole("heading", { name: "Action Steps isn't part of your plan" })).toBeVisible();
 });
 
 test("coach sees review points and leaves feedback on a check-in", async ({ page }) => {

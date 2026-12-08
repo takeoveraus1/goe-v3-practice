@@ -50,6 +50,7 @@ test("a free-profile player only gets the profile, not the paid features", async
     ["/athlete/check-ins", "Weekly check-ins and journal isn't part of your plan"],
     ["/athlete/check-ins/new", "Weekly check-ins and journal isn't part of your plan"],
     ["/athlete/reminders", "Session reminders isn't part of your plan"],
+    ["/athlete/goals", "Action Steps isn't part of your plan"],
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading }), path).toBeVisible();
@@ -79,10 +80,13 @@ test("the coach changes a player's plan and their access follows straight away",
   await expect(page).toHaveURL(/\/athlete$/);
   await expect(page.getByText("Tell us about you")).toBeVisible();
   await expect(page.getByRole("link", { name: "This week" })).toHaveCount(0);
+  await expect(page.locator("main h2", { hasText: "Action Steps" })).toHaveCount(0);
 
   // The coach sees the plan on the roster and moves Casey to Self-directed.
   await asCoach(browser, async (coach) => {
-    await expect(coach.getByRole("link", { name: /^Casey Free/ }).getByText("Free profile")).toBeVisible();
+    const card = coach.getByRole("link", { name: /^Casey Free/ });
+    await expect(card.getByText("Free profile")).toBeVisible();
+    await expect(card.getByText("not on this plan")).toBeVisible();
   });
   await setPlan(browser, /^Casey Free/, "self_directed", "Self-directed");
 
@@ -90,6 +94,7 @@ test("the coach changes a player's plan and their access follows straight away",
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "This week", "Check-ins", "Contacts", "My plan"]);
   await expect(page.getByText("Add your mobile number")).toBeVisible();
+  await expect(page.locator("main h2", { hasText: "Action Steps" })).toBeVisible();
   await page.getByRole("link", { name: "This week" }).first().click();
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   await page.getByLabel("Mobile number").fill("0491 570 313");
@@ -128,7 +133,7 @@ test("the end-of-block report is closed on the free profile – page and PDF", a
 test("free players get a quiet nudge towards Self-directed, which they can hide", async ({ page }) => {
   await login(page, "tom@goe.test");
   const nudge = page.getByRole("complementary", { name: "Plan suggestion" });
-  await expect(nudge).toContainText("Self-directed adds a weekly schedule");
+  await expect(nudge).toContainText("Self-directed adds action steps, a weekly schedule");
   await nudge.getByRole("link", { name: "See plans" }).click();
   await expect(page.getByRole("region", { name: "Self-directed" }).getByText("Next step up")).toBeVisible();
 

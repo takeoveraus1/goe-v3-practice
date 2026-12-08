@@ -11,11 +11,12 @@
 export const TIERS = ["free", "self_directed", "goe_directed"] as const;
 export type Tier = (typeof TIERS)[number];
 
-/** App features that depend on the tier. Profile, archetype, roadmap, goals and training blocks are for everyone. */
-export const FEATURES = ["schedule", "reminders", "check_ins", "reports", "contacts"] as const;
+/** App features that depend on the tier. Profile, archetype, roadmap and training blocks are for everyone. */
+export const FEATURES = ["action_steps", "schedule", "reminders", "check_ins", "reports", "contacts"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export const FEATURE_NAME: Record<Feature, string> = {
+  action_steps: "Action Steps",
   schedule: "The weekly schedule",
   reminders: "Session reminders",
   check_ins: "Weekly check-ins and journal",
@@ -39,7 +40,7 @@ export interface TierMeta {
   features: readonly Feature[];
 }
 
-const SELF_DIRECTED_FEATURES: readonly Feature[] = ["schedule", "reminders", "check_ins", "reports", "contacts"];
+const SELF_DIRECTED_FEATURES: readonly Feature[] = ["action_steps", "schedule", "reminders", "check_ins", "reports", "contacts"];
 
 export const TIER_META: Record<Tier, TierMeta> = {
   free: {
@@ -47,8 +48,8 @@ export const TIER_META: Record<Tier, TierMeta> = {
     name: "Free profile",
     weeklyPrice: 0,
     priceNote: "Stays in the system",
-    who: "Clients who opt out of paying, and players we manage directly (e.g. pros)",
-    included: ["Profile, archetype and history kept", "Your consultant can still see and direct your work", "No reminders, check-ins, reports or contacts list"],
+    who: "Players who'd rather not pay for now – their profile stays on the platform",
+    included: ["Profile, archetype and history kept", "Your consultant can still see and direct your work", "No action steps, schedule, reminders, check-ins, reports or contacts list"],
     consultantTime: "No ongoing consultant time",
     features: [],
   },
@@ -59,6 +60,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
     priceNote: "About $40 per 4-week block",
     who: "Players who want structure and run their own training",
     included: [
+      "Goals with action steps you tick off as you go",
       "Scheduling tool for workouts, training and games",
       "Reminders after every session to log hours per focus area",
       "Weekly check-ins and journal",
@@ -91,7 +93,7 @@ export const UPGRADE_NUDGES: Partial<Record<Tier, { to: Tier; dashboard: string;
   free: {
     to: "self_directed",
     dashboard:
-      "Get more out of every session. Self-directed adds a weekly schedule, a reminder after each session, weekly check-ins and an end-of-block report, for $9.99 a week.",
+      "Get more out of every session. Self-directed adds action steps, a weekly schedule, a reminder after each session, weekly check-ins and an end-of-block report, for $9.99 a week.",
   },
   self_directed: {
     to: "goe_directed",
@@ -104,7 +106,7 @@ export const UPGRADE_NUDGES: Partial<Record<Tier, { to: Tier; dashboard: string;
 /** What every GOE client gets, whatever they pay. */
 export const EVERY_CLIENT = {
   title: "Every GOE client · profile and 20-minute intro call with a GOE consultant",
-  detail: "Archetype question list, 3-year road map, two goals and action steps. Required for everyone working with GOE.",
+  detail: "Archetype question list and 3-year road map. Required for everyone working with GOE.",
   rollOut: "First month free for existing clients during roll-out",
 };
 

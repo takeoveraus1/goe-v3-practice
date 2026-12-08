@@ -24,4 +24,10 @@ describe("plan set-up order", () => {
     const steps = v3SetupSteps({ profile: { primaryArchetype: "slasher", aimTeam: "Sydney Kings", aimRole: null }, blockCount: 2, stepCount: 3 });
     expect(v3NextSetupStep(steps)).toBeNull();
   });
+
+  it("leaves Action Steps out for a plan without them (the free profile)", () => {
+    const steps = v3SetupSteps({ profile: { primaryArchetype: "slasher", aimTeam: "Sydney Kings", aimRole: null }, blockCount: 1, stepCount: 0, includeSteps: false });
+    expect(steps.map((s) => s.key)).toEqual(["identity", "block", "roadmap"]);
+    expect(v3NextSetupStep(steps)).toBeNull();
+  });
 });

@@ -260,7 +260,10 @@ test("Excel and Word tables become contacts; PDFs and photos are shown on screen
   await expect(page.getByRole("button", { name: "College coaches" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("cell", { name: "20 Nov 2026" })).toBeVisible();
   await page.getByRole("link", { name: "Add more from it" }).click();
+  // The file page has the same sheet buttons, so wait for the import page first.
+  await expect(page.getByRole("heading", { level: 1, name: "Add contacts from contacts.xlsx" })).toBeVisible();
   await page.getByRole("button", { name: /Trainers/ }).click();
+  await expect(page.getByRole("button", { name: /Trainers/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Where “Focus” goes")).toHaveValue("notes");
   await page.getByRole("button", { name: "Add to my contacts" }).click();
   await expect(page.getByText("Added 1 contact to the list.", { exact: false })).toBeVisible();

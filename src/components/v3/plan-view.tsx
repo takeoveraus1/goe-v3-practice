@@ -90,12 +90,13 @@ export function CheckInStatusLine({ block, today }: { block: V3BlockView; today:
 
 const SETUP_HREF: Record<V3SetupStepKey, string> = { identity: "/profile", block: "/blocks/new", roadmap: "/roadmap", steps: "/goals" };
 
-/** Shown until all four parts are set up, in the same order as the dashboard. */
-function GettingStarted({ plan, base }: { plan: V3Plan; base: string }) {
+/** Shown until every part is set up, in the same order as the dashboard. */
+function GettingStarted({ plan, base, includeSteps }: { plan: V3Plan; base: string; includeSteps: boolean }) {
   const steps = v3SetupSteps({
     profile: plan.profile,
     blockCount: plan.blocks.length,
     stepCount: Object.values(plan.goals).reduce((n, g) => n + (g?.steps.length ?? 0), 0),
+    includeSteps,
   });
   const next = v3NextSetupStep(steps);
   if (!next) return null;
@@ -103,7 +104,7 @@ function GettingStarted({ plan, base }: { plan: V3Plan; base: string }) {
     <Card className="border-practice-line p-5">
       <h2 className="font-semibold">Set up the plan in this order</h2>
       <p className="mt-1 text-sm text-ink-3">Each part below matches a section of this page, from top to bottom.</p>
-      <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className={cn("mt-4 grid gap-2 sm:grid-cols-2", steps.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
         {steps.map((step, i) => (
           <li key={step.key}>
             <Link
@@ -524,7 +525,7 @@ function GoalSteps({ horizon, goal, today }: { horizon: (typeof V3_GOAL_HORIZONS
   );
 }
 
-function ActionStepsSection({ plan, today, base }: { plan: V3Plan; today: string; base: string }) {
+function ActionStepsSection({ plan, today, base, inPlan }: { plan: V3Plan; today: string; base: string; inPlan: boolean }) {
   const hasAny = V3_GOAL_HORIZONS.some((h) => plan.goals[h.key]);
   return (
     <Section
@@ -533,6 +534,11 @@ function ActionStepsSection({ plan, today, base }: { plan: V3Plan; today: string
       description="What has to happen, step by step. Tick each step off when it's done."
       action={<EditLink href={`${base}/goals`} />}
     >
+      {inPlan ? null : (
+        <p className="mb-3 text-xs text-ink-3">
+          Not part of the free profile – the player can&apos;t see these. They&apos;ll show up for them if they move to a paid plan.
+        </p>
+      )}
       {hasAny ? (
         <div className="grid gap-3 md:grid-cols-2">
           {V3_GOAL_HORIZONS.map((h) => (
@@ -555,6 +561,7 @@ export function PlanView({
   viewerRole,
   features,
   canCheckIn = viewerRole === "athlete",
+  stepsInPlan = true,
 }: {
   plan: V3Plan;
   today: string;
@@ -563,14 +570,16 @@ export function PlanView({
   features: ReadonlySet<Feature>;
   /** Players check in for themselves; a consultant does it for the players they manage. */
   canCheckIn?: boolean;
+  /** False when the player's own plan has no action steps (the free profile). */
+  stepsInPlan?: boolean;
 }) {
   return (
     <div className="space-y-4">
-      <GettingStarted plan={plan} base={base} />
+      <GettingStarted plan={plan} base={base} includeSteps={stepsInPlan} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} />
       <TrainingBlockSection plan={plan} today={today} base={base} features={features} canCheckIn={canCheckIn} />
       <RoadmapSection plan={plan} today={today} base={base} you={viewerRole === "athlete"} />
-      <ActionStepsSection plan={plan} today={today} base={base} />
+      {features.has("action_steps") ? <ActionStepsSection plan={plan} today={today} base={base} inPlan={stepsInPlan} /> : null}
     </div>
   );
 }

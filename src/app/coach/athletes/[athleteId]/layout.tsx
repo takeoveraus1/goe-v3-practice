@@ -58,7 +58,7 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
         )}
         {!profile.managed && !hasFeature(profile.tier, "check_ins") ? (
           <p className="mt-2 text-xs text-ink-3">
-            On the free profile the player can&apos;t use the schedule, reminders, check-ins or reports. You can still see and set up their plan.
+            On the free profile the player can&apos;t use action steps, the schedule, reminders, check-ins or reports. You can still see and set up their plan.
           </p>
         ) : null}
       </div>

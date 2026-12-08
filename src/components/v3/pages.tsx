@@ -20,7 +20,8 @@ import { V3ProfileForm } from "./forms/profile-form";
 import { V3RoadmapForm } from "./forms/roadmap-form";
 import { CheckInStatusLine, PlanView } from "./plan-view";
 import { SavedNotice } from "./saved-notice";
-import { viewerFeatures } from "@/lib/tiers";
+import { getAthleteTier, viewerFeatures } from "@/lib/tiers";
+import { hasFeature } from "@/config/tiers";
 import { V3_DEFAULT_BLOCK_WEEKS } from "@/config/v3";
 import { blockDatesFor } from "@/lib/v3/blocks";
 
@@ -68,14 +69,21 @@ export async function PlanBody({
   header,
   footer,
 }: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
-  const [loaded, features, managed] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId), isManagedPlayer(athleteId)]);
+  const [loaded, features, managed, tier] = await Promise.all([
+    loadPlan(athleteId),
+    viewerFeatures({ role: viewerRole }, athleteId),
+    isManagedPlayer(athleteId),
+    getAthleteTier(athleteId),
+  ]);
   // Players check in for themselves; a consultant does it for the players they manage.
   const canCheckIn = viewerRole === "athlete" || managed;
+  // The free profile has no action steps. Its consultant can still see them, with a note.
+  const stepsInPlan = managed || hasFeature(tier, "action_steps");
   return (
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
-      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} canCheckIn={canCheckIn} />
+      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} canCheckIn={canCheckIn} stepsInPlan={stepsInPlan} />
       {footer}
     </>
   );

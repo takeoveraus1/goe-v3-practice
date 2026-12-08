@@ -303,7 +303,9 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
                     </div>
                     <div className="flex gap-1.5">
                       <dt className="shrink-0 font-medium text-accent">Action steps:</dt>
-                      <dd className="text-ink-3 tabular">{steps.length ? `${stepsDone}/${steps.length} done` : "none yet"}</dd>
+                      <dd className="text-ink-3 tabular">
+                        {!hasFeature(tier, "action_steps") ? "not on this plan" : steps.length ? `${stepsDone}/${steps.length} done` : "none yet"}
+                      </dd>
                     </div>
                   </dl>
                   {status.text ? <p className={cn("mt-auto pt-3 text-xs", status.warn ? "text-warn" : "text-ink-3")}>{status.text}</p> : null}

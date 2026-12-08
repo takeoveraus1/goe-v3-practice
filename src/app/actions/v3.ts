@@ -270,6 +270,8 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
   const athleteId = str(formData, "athleteId");
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
+  const blocked = await featureBlocked(user, athleteId, "action_steps");
+  if (blocked) return { error: blocked };
 
   const fieldErrors: Record<string, string> = {};
   const parsedGoals = V3_GOAL_HORIZONS.map(({ key }) => {
@@ -342,6 +344,7 @@ export async function toggleV3Step(formData: FormData): Promise<void> {
   if (!step) return;
   const user = await authorizeAthleteAccess(step.goal.athleteId);
   if (!user) return;
+  if (await featureBlocked(user, step.goal.athleteId, "action_steps")) return;
   await db.update(v3GoalSteps).set({ doneAt: done ? Date.now() : null }).where(eq(v3GoalSteps.id, stepId));
   revalidateV3();
 }
