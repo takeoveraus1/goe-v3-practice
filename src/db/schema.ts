@@ -393,6 +393,46 @@ export const playerFiles = sqliteTable(
   (t) => [index("player_files_athlete_idx").on(t.athleteId, t.kind)],
 );
 
+/**
+ * A player's contacts list – one row per coach, scout, recruiter or trainer.
+ * Filled in by hand, or from a spreadsheet they upload, then edited and added to
+ * on the platform. The columns match our contacts template.
+ */
+export const playerContacts = sqliteTable(
+  "player_contacts",
+  {
+    id: id(),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** e.g. "Head coach", "Scout". */
+    role: text("role"),
+    /** Team, school or program. */
+    organization: text("organization"),
+    /** e.g. "NCAA D1", "U18 state league". */
+    level: text("level"),
+    email: text("email"),
+    /** As typed – numbers from other countries are kept as they are. */
+    phone: text("phone"),
+    /** Instagram or X handle, or a link. */
+    social: text("social"),
+    /** How the player knows them. */
+    howMet: text("how_met"),
+    /** YYYY-MM-DD */
+    lastContact: text("last_contact"),
+    nextStep: text("next_step"),
+    notes: text("notes"),
+    /** The uploaded file this contact came from, if any. */
+    sourceFileId: text("source_file_id").references(() => playerFiles.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at", { mode: "number" }),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [index("player_contacts_athlete_idx").on(t.athleteId), index("player_contacts_file_idx").on(t.sourceFileId)],
+);
+
 export const usersRelations = relations(users, ({ one }) => ({
   athleteProfile: one(athleteProfiles, { fields: [users.id], references: [athleteProfiles.userId] }),
 }));
@@ -456,3 +496,4 @@ export type V3SessionHours = typeof v3SessionHours.$inferSelect;
 export type V3Notification = typeof v3Notifications.$inferSelect;
 export type PlayerDetails = typeof playerDetails.$inferSelect;
 export type PlayerFile = typeof playerFiles.$inferSelect;
+export type PlayerContact = typeof playerContacts.$inferSelect;

@@ -137,5 +137,19 @@ export type FilePreview =
 
 export const PREVIEW_VERSION = 1;
 
+export interface ReadLimits {
+  sheets: number;
+  rows: number;
+  columns: number;
+  cellChars: number;
+  docBlocks: number;
+  textChars: number;
+  /** Keep line breaks inside a cell (otherwise every cell is one line). */
+  lines: boolean;
+}
+
 /** Limits on what's kept for showing (the file itself is always kept whole). */
-export const PREVIEW_LIMITS = { sheets: 10, rows: 1000, columns: 26, cellChars: 300, docBlocks: 2000, textChars: 200_000 } as const;
+export const PREVIEW_LIMITS: ReadLimits = { sheets: 10, rows: 1000, columns: 26, cellChars: 300, docBlocks: 2000, textChars: 200_000, lines: false };
+
+/** Reading a file's rows into the contacts list: as much as the list can hold, nothing cut short. */
+export const IMPORT_LIMITS: ReadLimits = { sheets: 10, rows: 2000, columns: 40, cellChars: 2000, docBlocks: 2000, textChars: 0, lines: true };

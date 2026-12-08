@@ -2,8 +2,9 @@ import { Download, Eye, FileText, Lock } from "lucide-react";
 import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { ACCEPTED_SUMMARY, fileLabel, formatBytes } from "@/config/files";
-import { listContactFiles } from "@/lib/contacts-data";
+import { fileLabel, formatBytes } from "@/config/files";
+import { contactCount } from "@/lib/contacts";
+import { contactsPerFile, listContactFiles } from "@/lib/contacts-data";
 import { formatDate, isoDateOf } from "@/lib/dates";
 import { viewerTimeZone } from "@/lib/today";
 import { DeleteFileButton } from "./delete-file-button";
@@ -12,8 +13,9 @@ import { UploadContactsForm } from "./upload-form";
 const TEMPLATE_HREF = "/templates/goe-contacts-template.csv";
 
 /**
- * A player's contacts list: upload, download, delete. Used on the player's
- * Contacts page and the consultant's Contacts tab.
+ * Uploading a contacts file (whose rows then go into the list), and the files
+ * uploaded so far: view, download, delete. On the player's and the consultant's
+ * "Import from a file" page.
  */
 export async function ContactsBody({
   athleteId,
@@ -22,11 +24,11 @@ export async function ContactsBody({
   canDelete,
   locked = false,
   playerName,
-  viewBase,
+  base,
 }: {
   athleteId: string;
-  /** Where each file opens on screen: `${viewBase}/${fileId}`. */
-  viewBase: string;
+  /** Where the contacts list lives: each file opens at `${base}/files/${fileId}`. */
+  base: string;
   forConsultant: boolean;
   /** The player (on a plan with contacts), or the consultant for a player they manage. */
   canUpload: boolean;
@@ -35,8 +37,9 @@ export async function ContactsBody({
   locked?: boolean;
   playerName: string;
 }) {
-  const [files, timeZone] = await Promise.all([listContactFiles(athleteId), viewerTimeZone()]);
+  const [files, fromFile, timeZone] = await Promise.all([listContactFiles(athleteId), contactsPerFile(athleteId), viewerTimeZone()]);
   const first = playerName.split(" ")[0];
+  const viewBase = `${base}/files`;
   return (
     <div className="space-y-4">
       {canUpload ? (
@@ -44,9 +47,13 @@ export async function ContactsBody({
           <CardHeader
             title="Upload a file"
             description={
-              forConsultant
-                ? `Their list of coaches, scouts, recruiters and trainers – ${ACCEPTED_SUMMARY}. It shows on screen once it's uploaded.`
-                : `Your list of coaches, scouts, recruiters and trainers – ${ACCEPTED_SUMMARY}. It shows on screen once it's uploaded, and you can upload a new version whenever it changes.`
+              <>
+                <p>
+                  A spreadsheet of coaches, scouts, recruiters and trainers – Excel or CSV works best, and tables in a Word document work too. Each row becomes one
+                  entry in {forConsultant ? "their" : "your"} contacts list, ready to edit and add to.
+                </p>
+                <p className="mt-1">PDFs and photos can be kept here to look at, but contacts can&apos;t be read out of them – add those people with “Add a contact”.</p>
+              </>
             }
           />
           <CardBody className="pt-1">
@@ -66,7 +73,7 @@ export async function ContactsBody({
         <Card className="flex items-start gap-3 p-5">
           <Lock className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
           <p className="text-sm text-ink-2">
-            Your plan doesn&apos;t include the contacts list any more, so you can&apos;t upload new files. You can still download or delete the ones below.{" "}
+            Your plan doesn&apos;t include the contacts list any more, so you can&apos;t upload new files. You can still look at, download or delete the ones below.{" "}
             <Link href="/athlete/plan" className="font-medium text-practice hover:underline">
               See plans
             </Link>
@@ -75,7 +82,7 @@ export async function ContactsBody({
       ) : null}
 
       <Card>
-        <CardHeader title={files.length ? `Files (${files.length})` : "Files"} />
+        <CardHeader title={files.length ? `Uploaded files (${files.length})` : "Uploaded files"} />
         <CardBody className="pt-1">
           {files.length === 0 ? (
             <p className="text-sm text-ink-3">
@@ -95,6 +102,7 @@ export async function ContactsBody({
                         {fileLabel(file.name)} · {formatBytes(file.size)} · added{" "}
                         {formatDate(isoDateOf(file.createdAt, timeZone), { day: "numeric", month: "short", year: "numeric" })}
                         {file.byConsultant ? (forConsultant ? " by you" : " by your consultant") : forConsultant ? ` by ${first}` : ""}
+                        {fromFile.get(file.id) ? ` · ${contactCount(fromFile.get(file.id)!)} in the list` : ""}
                       </p>
                     </div>
                   </div>
@@ -107,7 +115,7 @@ export async function ContactsBody({
                       <Download className="size-4" aria-hidden />
                       Download
                     </a>
-                    {canDelete ? <DeleteFileButton fileId={file.id} name={file.name} /> : null}
+                    {canDelete ? <DeleteFileButton fileId={file.id} name={file.name} keepsContacts={Boolean(fromFile.get(file.id))} /> : null}
                   </div>
                 </li>
               ))}

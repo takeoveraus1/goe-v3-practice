@@ -16,6 +16,12 @@ const MESSAGES: Record<string, string> = {
   coach: "You're now linked with your coach. They can see your plan and leave feedback on your check-ins.",
   details: "Details saved.",
   "file-uploaded": "Uploaded – here's what's in it.",
+  "file-ready": "Uploaded. Now check where each column goes, then add the contacts.",
+  "file-uploaded-only": "Uploaded – here's what's in it.",
+  "contact-added": "Contact added.",
+  "contact-saved": "Contact saved.",
+  "contact-deleted": "Contact deleted.",
+  "contacts-removed": "Done – the contacts from this file are out of the list. The file itself is still here.",
   "player-added": "Player added. You fill in everything for them – start with Identity & Archetype and a training block.",
 };
 

@@ -9,7 +9,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/lib/use-form-action";
 
 /** Delete, then "Delete for good?" – so a file isn't lost by a stray tap. */
-export function DeleteFileButton({ fileId, name }: { fileId: string; name: string }) {
+export function DeleteFileButton({ fileId, name, keepsContacts = false }: { fileId: string; name: string; keepsContacts?: boolean }) {
   const [asking, setAsking] = useState(false);
   const { state, onSubmit, pending } = useFormAction(deleteContactsFile);
   if (!asking) {
@@ -23,7 +23,7 @@ export function DeleteFileButton({ fileId, name }: { fileId: string; name: strin
   return (
     <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="fileId" value={fileId} />
-      <span className="text-sm text-ink-2">Delete for good?</span>
+      <span className="text-sm text-ink-2">{keepsContacts ? "Delete the file for good? Contacts from it stay in the list." : "Delete for good?"}</span>
       <SubmitButton pending={pending} pendingLabel="Deleting…" size="sm" variant="danger">
         Yes, delete
       </SubmitButton>

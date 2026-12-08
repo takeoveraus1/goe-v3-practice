@@ -44,10 +44,13 @@ test("a player keeps their details in About me, and their consultant can see the
   });
 });
 
-test("players on a paid plan upload their contacts list, and their consultant can download it @mobile", async ({ page, browser }) => {
+test("a player turns an uploaded spreadsheet into a contacts list they can edit and add to @mobile", async ({ page, browser }) => {
   await login(page, "mia@goe.test");
   await page.getByRole("link", { name: "Contacts" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "My contacts" })).toBeVisible();
+  await expect(page.getByText("Start the contacts list")).toBeVisible();
+  await page.getByRole("link", { name: "Import from a file" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Import from a file" })).toBeVisible();
   await expect(page.getByText("Nothing uploaded yet.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Download our template" })).toHaveAttribute("href", "/templates/goe-contacts-template.csv");
 
@@ -59,66 +62,173 @@ test("players on a paid plan upload their contacts list, and their consultant ca
   await page.getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText("In Numbers, choose File → Export To → Excel", { exact: false })).toBeVisible();
 
-  // Once uploaded, it opens straight away – shown on screen, searchable, with tappable emails and phone numbers.
+  // A spreadsheet goes straight to adding its rows – each column already placed.
   await page.getByLabel("File").setInputFiles({ name: "coaches.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) });
   await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page).toHaveURL(/\/athlete\/contacts\/[^/?]+\?saved=file-uploaded$/);
-  await expect(page.getByText("Uploaded – here's what's in it.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "coaches.csv" })).toBeVisible();
-  await expect(page.getByText(/Spreadsheet \(CSV\) · \d+ bytes · added/)).toBeVisible();
-  await expect(page.getByText("2 rows")).toBeVisible();
-  await expect(page.getByText("Example Basketball Club").filter({ visible: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/athlete\/contacts\/files\/[^/]+\/import\?saved=file-ready$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Add contacts from coaches.csv" })).toBeVisible();
+  await expect(page.getByLabel("Where “Name” goes")).toHaveValue("name");
+  await expect(page.getByLabel("Where “Team” goes")).toHaveValue("organization");
+  await expect(page.getByLabel("Where “Phone” goes")).toHaveValue("phone");
+  const preview = page.getByRole("list", { name: "Preview" });
+  await expect(preview.getByText("Head coach · Example Basketball Club")).toBeVisible();
+  // Changing where a column goes shows straight away in the preview.
+  await page.getByLabel("Where “Role” goes").selectOption("notes");
+  await expect(preview.getByText("Role: Head coach")).toBeVisible();
+  await page.getByLabel("Where “Role” goes").selectOption("role");
+  await page.getByRole("button", { name: "Add to my contacts" }).click();
+
+  await expect(page).toHaveURL(/\/athlete\/contacts\?imported=2$/);
+  await expect(page.getByText("Added 2 contacts to the list.", { exact: false })).toBeVisible();
+  await expect(page.getByText("2 contacts", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "coach@example.com" })).toHaveAttribute("href", "mailto:coach@example.com");
   await expect(page.getByRole("link", { name: "0400 000 000" })).toHaveAttribute("href", "tel:0400000000");
-  await page.getByLabel("Search this list").fill("sample");
-  await expect(page.getByText("Showing 1 of 2 rows")).toBeVisible();
-  await expect(page.getByText("Example Basketball Club").filter({ visible: true })).toHaveCount(0);
-  await expect(page.getByText("Sample College").filter({ visible: true })).toBeVisible();
+  await page.getByLabel("Search contacts").fill("sample");
+  await expect(page.getByText("Showing 1 of 2 contacts")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Example Coach/ })).toHaveCount(0);
+  await page.getByLabel("Search contacts").fill("");
 
+  // Edit one.
+  await page.getByRole("link", { name: /^Example Coach/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Example Coach" })).toBeVisible();
+  await expect(page.getByText(/Added .* from coaches\.csv/)).toBeVisible();
+  await expect(page.getByLabel("Team / school / program")).toHaveValue("Example Basketball Club");
+  await page.getByLabel("Level").fill("U18 state league");
+  await page.getByLabel("Next step").fill("Send highlights by Friday");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/athlete\/contacts\?saved=contact-saved$/);
+  await expect(page.getByText("Contact saved.")).toBeVisible();
+  await expect(page.getByText("Send highlights by Friday").filter({ visible: true })).toBeVisible();
+
+  // Add one by hand – the same email twice is caught.
+  await page.getByRole("link", { name: "Add a contact" }).first().click();
+  await page.getByLabel("Name").fill("New Recruiter");
+  await page.getByLabel("Email").fill("COACH@example.com");
+  await page.getByRole("button", { name: "Add contact" }).click();
+  await expect(page.getByText("Example Coach already has this email in the list.").first()).toBeVisible();
+  await page.getByLabel("Email").fill("recruiter@example.com");
+  await page.getByLabel("Role").fill("Recruiter");
+  await page.getByRole("button", { name: "Add contact" }).click();
+  await expect(page.getByText("Contact added.")).toBeVisible();
+  await expect(page.getByText("3 contacts", { exact: true })).toBeVisible();
+
+  // The whole list downloads as an Excel file.
+  const [excel] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download as Excel" }).click()]);
+  expect(excel.suggestedFilename()).toBe("Mia Chen contacts.xlsx");
+  const miaExport = (await page.getByRole("link", { name: "Download as Excel" }).getAttribute("href"))!;
+
+  // Adding the same file again finds nobody new.
+  await page.getByRole("link", { name: "Uploaded files (1)" }).click();
+  await expect(page.getByText(/· 2 contacts in the list/)).toBeVisible();
+  await page.getByRole("link", { name: "View coaches.csv" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "coaches.csv" })).toBeVisible();
+  const viewUrl = new URL(page.url()).pathname;
+  await expect(page.getByText("2 contacts in the list came from this file.")).toBeVisible();
+  await expect(page.getByText("Example Basketball Club").filter({ visible: true })).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download coaches.csv" }).click()]);
-  expect(download.suggestedFilename()).toBe("coaches.csv");
   expect(readFileSync((await download.path())!, "utf8")).toBe(CSV);
   const href = (await page.getByRole("link", { name: "Download coaches.csv" }).getAttribute("href"))!;
-  const viewUrl = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: "Add more from it" }).click();
+  await page.getByRole("button", { name: "Add to my contacts" }).click();
+  await expect(page.getByText("Everyone in this sheet is already in the list")).toBeVisible();
 
-  await page.getByRole("link", { name: "All contacts files" }).click();
-  await expect(page.getByText("Files (1)")).toBeVisible();
-  await expect(page.getByRole("link", { name: "View coaches.csv" })).toHaveAttribute("href", viewUrl);
-
-  // The consultant sees and downloads it, but doesn't upload or delete for a player who signed up themselves.
+  // The consultant sees the list and the file, but doesn't change a list the player keeps themselves.
+  const contactUrl = await (async () => {
+    await page.goto("/athlete/contacts");
+    await page.getByRole("link", { name: /^New Recruiter/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "New Recruiter" })).toBeVisible();
+    return new URL(page.url()).pathname;
+  })();
   await asCoach(browser, async (coach) => {
     await coach.getByRole("link", { name: /Mia Chen/ }).last().click();
     await coach.getByRole("link", { name: "Contacts", exact: true }).click();
-    await expect(coach.getByText(/added .* by Mia/)).toBeVisible();
-    await coach.getByRole("link", { name: "View coaches.csv" }).click();
-    await expect(coach.getByRole("heading", { level: 1, name: "coaches.csv" })).toBeVisible();
-    await expect(coach.getByText("Example Basketball Club").filter({ visible: true })).toBeVisible();
-    await coach.getByRole("link", { name: "All contacts files" }).click();
-    await expect(coach.getByRole("button", { name: "Upload" })).toHaveCount(0);
-    await expect(coach.getByRole("button", { name: "Delete coaches.csv" })).toHaveCount(0);
-    const response = await coach.request.get(href);
+    await expect(coach.getByText("3 contacts", { exact: true })).toBeVisible();
+    await expect(coach.getByRole("link", { name: "Add a contact" })).toHaveCount(0);
+    await expect(coach.getByRole("link", { name: "Import from a file" })).toHaveCount(0);
+    await coach.getByRole("link", { name: /^Example Coach/ }).click();
+    await expect(coach.getByRole("heading", { level: 1, name: "Example Coach" })).toBeVisible();
+    await expect(coach.getByText("Send highlights by Friday")).toBeVisible();
+    await expect(coach.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await expect(coach.getByRole("button", { name: "Delete contact" })).toHaveCount(0);
+    await coach.getByRole("link", { name: "All contacts" }).click();
+    expect((await coach.request.get("/api/contacts/not-one-of-their-players")).status()).toBe(404);
+    const exportHref = (await coach.getByRole("link", { name: "Download as Excel" }).getAttribute("href"))!;
+    const response = await coach.request.get(exportHref);
     expect(response.status()).toBe(200);
-    expect(response.headers()["content-disposition"]).toContain("attachment");
-    expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers()["content-type"]).toContain("spreadsheetml");
+    await coach.getByRole("link", { name: "Uploaded files (1)" }).click();
+    await coach.getByRole("link", { name: "View coaches.csv" }).click();
+    await expect(coach.getByText("2 contacts in the list came from this file.")).toBeVisible();
+    await expect(coach.getByRole("link", { name: "Add more from it" })).toHaveCount(0);
+    expect((await coach.request.get(href)).status()).toBe(200);
   });
 
-  // Nobody else can get it or see it.
+  // Nobody else can get at any of it.
   const other = await browser.newContext();
-  expect((await other.request.get(href)).status()).toBe(404);
   const jordan = await other.newPage();
   await login(jordan, "jordan@goe.test");
+  expect((await jordan.request.get(miaExport)).status()).toBe(404);
   expect((await jordan.request.get(href)).status()).toBe(404);
+  expect((await jordan.goto(contactUrl))?.status()).toBe(404);
   expect((await jordan.goto(viewUrl))?.status()).toBe(404);
   await other.close();
 
-  // Deleting asks first.
+  // Deleting a contact asks first.
+  await page.goto(contactUrl);
+  await page.getByRole("button", { name: "Delete contact" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText("Contact deleted.")).toBeVisible();
+  await expect(page.getByText("2 contacts", { exact: true })).toBeVisible();
+
+  // An import can be taken back out in one go.
+  await page.goto(viewUrl);
+  await page.getByRole("button", { name: "Take the 2 contacts from this file out of the list" }).click();
+  await page.getByRole("button", { name: "Yes, take them out" }).click();
+  await expect(page.getByText("Done – the contacts from this file are out of the list.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add to my contacts" })).toBeVisible();
+
+  // Deleting the file asks first.
+  await page.getByRole("link", { name: "Uploaded files" }).click();
   await page.getByRole("button", { name: "Delete coaches.csv" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText("Nothing uploaded yet.")).toBeVisible();
   expect((await page.request.get(href)).status()).toBe(404);
+  await page.goto("/athlete/contacts");
+  await expect(page.getByText("Start the contacts list")).toBeVisible();
 });
 
-test("Excel, Word, PDF and photo files show on screen too", async ({ page }) => {
+test("a player's list is there to look after: search, sort, and see it on screen", async ({ page, browser }) => {
+  await login(page, "jordan@goe.test");
+  await page.goto("/athlete/contacts");
+  await expect(page.getByText("6 contacts", { exact: true })).toBeVisible();
+  // A–Z to start with; most recent contact first when asked.
+  const names = page.locator("tbody tr td:first-child a");
+  await expect(names.first()).toHaveText("Casey Fictional");
+  await page.getByLabel("Sort by").selectOption("lastContact");
+  await expect(names.first()).toHaveText("Taylor Placeholder");
+  await page.getByLabel("Search contacts").fill("NCAA");
+  await expect(page.getByText("Showing 2 of 6 contacts")).toBeVisible();
+  await page.getByLabel("Search contacts").fill("");
+
+  // A last contact can't be in the future.
+  await page.getByRole("link", { name: "Morgan Demo" }).click();
+  await page.getByLabel("Last contact").fill("2099-01-01");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("That's in the future", { exact: false })).toBeVisible();
+
+  await asCoach(browser, async (coach) => {
+    await coach.getByRole("link", { name: /Jordan Ellis/ }).last().click();
+    await coach.getByRole("link", { name: "Contacts", exact: true }).click();
+    await expect(coach.getByText("They keep it themselves – you can see it and download it.", { exact: false })).toBeVisible();
+    await expect(coach.getByText("6 contacts", { exact: true })).toBeVisible();
+    await coach.getByRole("link", { name: "Recruiting office" }).click();
+    await expect(coach.getByRole("heading", { level: 1, name: "Recruiting office" })).toBeVisible();
+    await expect(coach.getByText("General inbox – send a short intro and a highlights link.")).toBeVisible();
+    await expect(coach.getByRole("link", { name: "recruiting@example.org" })).toHaveAttribute("href", "mailto:recruiting@example.org");
+  });
+});
+
+test("Excel and Word tables become contacts; PDFs and photos are shown on screen", async ({ page }) => {
   // Behave like an older phone or browser: take away the very newest built-ins, which
   // pdf.js's standard build relies on (players won't all have the latest browser).
   await page.addInitScript(() => {
@@ -129,43 +239,63 @@ test("Excel, Word, PDF and photo files show on screen too", async ({ page }) => 
     strip(Uint8Array.prototype, ["toHex", "toBase64", "setFromHex", "setFromBase64"]);
     strip(Uint8Array, ["fromHex", "fromBase64"]);
   });
-  await login(page, "jordan@goe.test");
-  const upload = async (name: string) => {
-    await page.goto("/athlete/contacts");
+  await login(page, "mia@goe.test");
+  const upload = async (name: string, heading: string) => {
+    await page.goto("/athlete/contacts/import");
     await page.getByLabel("File").setInputFiles(`tests/fixtures/${name}`);
     await page.getByRole("button", { name: "Upload" }).click();
-    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   };
 
-  // Excel: every sheet, as a table.
-  await upload("contacts.xlsx");
+  // Excel: one sheet at a time, dates read as dates.
+  await upload("contacts.xlsx", "Add contacts from contacts.xlsx");
+  await expect(page.getByRole("button", { name: /College coaches/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Where “Last contact” goes")).toHaveValue("lastContact");
+  await page.getByRole("button", { name: "Add to my contacts" }).click();
+  await expect(page.getByText("Added 2 contacts to the list.", { exact: false })).toBeVisible();
+  await expect(page.getByText("20 Nov 2026").filter({ visible: true })).toBeVisible();
+  // Then the other sheet, from the file.
+  await page.getByRole("link", { name: "Uploaded files (1)" }).click();
+  await page.getByRole("link", { name: "View contacts.xlsx" }).click();
   await expect(page.getByRole("button", { name: "College coaches" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Example University").filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "20 Nov 2026" })).toBeVisible();
-  await page.getByRole("button", { name: "Trainers" }).click();
-  await expect(page.getByText("Demo Trainer").filter({ visible: true })).toBeVisible();
-  await expect(page.getByText("Example University").filter({ visible: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Add more from it" }).click();
+  await page.getByRole("button", { name: /Trainers/ }).click();
+  await expect(page.getByLabel("Where “Focus” goes")).toHaveValue("notes");
+  await page.getByRole("button", { name: "Add to my contacts" }).click();
+  await expect(page.getByText("Added 1 contact to the list.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: /^Demo Trainer/ }).click();
+  await expect(page.getByLabel("Notes")).toHaveValue("Focus: Shooting");
 
-  // Word: headings, lists and tables as text.
-  await upload("contacts.docx");
+  // Word: a table in it becomes contacts – someone already on the list is left out.
+  await upload("contacts.docx", "Add contacts from contacts.docx");
+  await expect(page.getByLabel("Where “Team” goes")).toHaveValue("organization");
+  await page.getByRole("button", { name: "Add to my contacts" }).click();
+  await expect(page.getByText("Everyone in this sheet is already in the list")).toBeVisible();
+  await page.getByRole("link", { name: "See the file" }).click();
   await expect(page.getByRole("heading", { name: "My coach contacts" })).toBeVisible();
   await expect(page.getByText("Follow up with every coach by Friday")).toBeVisible();
   await expect(page.getByRole("cell", { name: "Example Club U18" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "coach@example.com" })).toHaveAttribute("href", "mailto:coach@example.com");
 
-  // PDF: every page drawn on the page.
-  await upload("contacts.pdf");
+  // PDF: every page drawn on the page – and how to get those people into the list.
+  await upload("contacts.pdf", "contacts.pdf");
+  await expect(page.getByText("Contacts can't be read out of this file automatically.", { exact: false })).toBeVisible();
   await expect(page.getByRole("img", { name: "contacts.pdf, page 1 of 2" })).toBeVisible();
   await expect(page.getByRole("img", { name: "contacts.pdf, page 2 of 2" })).toBeVisible();
 
   // A photo.
-  await upload("contacts.png");
+  await upload("contacts.png", "contacts.png");
   const photo = page.getByRole("img", { name: "contacts.png" });
   await expect(photo).toBeVisible();
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
 
-  // Tidy up.
-  await page.goto("/athlete/contacts");
+  // Tidy up: the contacts first, then the files.
+  await page.goto("/athlete/contacts/import");
+  await page.getByRole("link", { name: "View contacts.xlsx" }).click();
+  await page.getByRole("button", { name: /out of the list/ }).click();
+  await page.getByRole("button", { name: "Yes, take them out" }).click();
+  await expect(page.getByText("Done – the contacts from this file are out of the list.", { exact: false })).toBeVisible();
+  await page.goto("/athlete/contacts/import");
   for (const name of ["contacts.png", "contacts.pdf", "contacts.docx", "contacts.xlsx"]) {
     await page.getByRole("button", { name: `Delete ${name}` }).click();
     await page.getByRole("button", { name: "Yes, delete" }).click();
@@ -195,14 +325,24 @@ test("a consultant fills in the details and contacts for a player they manage", 
   await expect(page.getByLabel("Where they're based")).toHaveValue("Penrith, NSW");
 
   await page.getByRole("link", { name: "Contacts", exact: true }).click();
+  await page.getByRole("link", { name: "Import from a file" }).first().click();
   await page.getByLabel("File").setInputFiles({ name: "drew-coaches.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) });
   await page.getByRole("button", { name: "Upload" }).click();
-  await expect(page).toHaveURL(/\/coach\/athletes\/[^/]+\/contacts\/[^/?]+\?saved=file-uploaded$/);
-  await expect(page.getByText("Uploaded – here's what's in it.")).toBeVisible();
-  await expect(page.getByText(/added .* by you/)).toBeVisible();
-  await expect(page.getByText("Example Basketball Club").filter({ visible: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/coach\/athletes\/[^/]+\/contacts\/files\/[^/]+\/import\?saved=file-ready$/);
+  await page.getByRole("button", { name: "Add to their contacts" }).click();
+  await expect(page.getByText("Added 2 contacts to the list.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Add a contact" }).first().click();
+  await expect(page.getByLabel("How they know them")).toBeVisible();
+  await page.getByLabel("Name").fill("Their Trainer");
+  await page.getByRole("button", { name: "Add contact" }).click();
+  await expect(page.getByText("Contact added.")).toBeVisible();
+  await page.getByRole("link", { name: /^Sample Scout/ }).click();
+  await page.getByLabel("Phone").fill("+61 491 570 006");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Contact saved.")).toBeVisible();
+  await expect(page.getByText("3 contacts", { exact: true })).toBeVisible();
 
-  // Tidy up: removing the player removes their details and files too.
+  // Tidy up: removing the player removes their details, contacts and files too.
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page.getByLabel(`I understand ${name} and everything in their plan will be deleted for good.`).check();
   await page.getByRole("button", { name: "Remove player" }).click();

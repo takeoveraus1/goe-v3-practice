@@ -27,6 +27,7 @@ const ATHLETE_TABLES = [
   ["v3_notifications", "athlete_id"],
   ["player_details", "athlete_id"],
   ["player_files", "athlete_id"],
+  ["player_contacts", "athlete_id"],
 ] as const;
 
 async function count(sql: string, ...args: string[]): Promise<number> {
@@ -49,9 +50,16 @@ describe("deleteAccount", () => {
     const miaBefore = await count("select count(*) from v3_sessions where athlete_id = ?", mia);
     // Their About me details (from the demo data) and an uploaded contacts list.
     expect(await count("select count(*) from player_details where athlete_id = ?", jordan)).toBe(1);
+    const fileId = crypto.randomUUID();
     await db.$client.execute({
       sql: "insert into player_files (id, athlete_id, name, content_type, size, data, uploaded_by) values (?, ?, 'contacts.csv', 'text/csv', 4, ?, ?)",
-      args: [crypto.randomUUID(), jordan, new Uint8Array([110, 97, 109, 101]), jordan],
+      args: [fileId, jordan, new Uint8Array([110, 97, 109, 101]), jordan],
+    });
+    // Their contacts list (the demo one, plus one that came from that file).
+    expect(await count("select count(*) from player_contacts where athlete_id = ?", jordan)).toBe(6);
+    await db.$client.execute({
+      sql: "insert into player_contacts (id, athlete_id, name, source_file_id, created_by) values (?, ?, 'From the file', ?, ?)",
+      args: [crypto.randomUUID(), jordan, fileId, jordan],
     });
 
     await deleteAccount(jordan);
@@ -79,6 +87,10 @@ describe("deleteAccount", () => {
     });
     await db.$client.execute({ sql: "insert into athlete_profiles (user_id, coach_id, tier, managed) values (?, ?, 'goe_directed', 1)", args: [managed, coach] });
     await db.$client.execute({ sql: "insert into v3_milestones (id, athlete_id, date, title) values (?, ?, '2027-03-01', 'Trials')", args: [crypto.randomUUID(), managed] });
+    await db.$client.execute({ sql: "insert into player_contacts (id, athlete_id, name, created_by) values (?, ?, 'Their coach', ?)", args: [crypto.randomUUID(), managed, coach] });
+    // Something the coach added to one of their own players' lists stays, without their name on it.
+    const onMias = crypto.randomUUID();
+    await db.$client.execute({ sql: "insert into player_contacts (id, athlete_id, name, created_by, updated_by) values (?, ?, 'A scout', ?, ?)", args: [onMias, mia, coach, coach] });
 
     await deleteAccount(coach);
     expect(await count("select count(*) from users where id = ?", coach)).toBe(0);
@@ -87,5 +99,6 @@ describe("deleteAccount", () => {
     expect(await count("select count(*) from athlete_profiles where user_id = ?", mia)).toBe(1);
     expect(await count("select count(*) from users where id = ?", managed)).toBe(0);
     for (const [table, column] of ATHLETE_TABLES) expect(await count(`select count(*) from ${table} where ${column} = ?`, managed), table).toBe(0);
+    expect(await count("select count(*) from player_contacts where id = ? and created_by is null and updated_by is null", onMias)).toBe(1);
   });
 });

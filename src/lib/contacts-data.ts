@@ -1,8 +1,9 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
-import { PREVIEW_VERSION, type FilePreview } from "@/config/files";
+import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { IMPORT_LIMITS, PREVIEW_VERSION, type FilePreview, type PreviewSheet } from "@/config/files";
 import { db } from "@/db";
-import { playerFiles } from "@/db/schema";
+import { playerContacts, playerFiles } from "@/db/schema";
+import { importableSheets, type ContactValues } from "./contacts";
 import { makePreview } from "./file-preview";
 
 export interface ContactFileView {
@@ -47,4 +48,68 @@ export async function getContactFile(fileId: string): Promise<ContactFileDetail 
   }
   const { uploadedBy, ...rest } = row;
   return { ...rest, preview, byConsultant: uploadedBy !== null && uploadedBy !== row.athleteId };
+}
+
+
+/**
+ * The tables in a file that its contacts come from, read again from the file
+ * itself – so nothing is cut short the way it is for showing on screen.
+ */
+export async function readSheetsForImport(fileId: string): Promise<PreviewSheet[]> {
+  const row = await db.query.playerFiles.findFirst({ columns: { name: true, data: true }, where: eq(playerFiles.id, fileId) });
+  if (!row) return [];
+  return importableSheets(await makePreview(row.name, Buffer.from(row.data), IMPORT_LIMITS));
+}
+
+// ── The contacts themselves ─────────────────────────────────────────────────
+
+export type ContactItem = ContactValues & {
+  id: string;
+  athleteId: string;
+  sourceFileId: string | null;
+  createdAt: number;
+  updatedAt: number | null;
+};
+
+const contactColumns = {
+  id: playerContacts.id,
+  athleteId: playerContacts.athleteId,
+  name: playerContacts.name,
+  role: playerContacts.role,
+  organization: playerContacts.organization,
+  level: playerContacts.level,
+  email: playerContacts.email,
+  phone: playerContacts.phone,
+  social: playerContacts.social,
+  howMet: playerContacts.howMet,
+  lastContact: playerContacts.lastContact,
+  nextStep: playerContacts.nextStep,
+  notes: playerContacts.notes,
+  sourceFileId: playerContacts.sourceFileId,
+  createdAt: playerContacts.createdAt,
+  updatedAt: playerContacts.updatedAt,
+};
+
+/** Everyone on a player's contacts list, A–Z. */
+export async function listContacts(athleteId: string): Promise<ContactItem[]> {
+  return db
+    .select(contactColumns)
+    .from(playerContacts)
+    .where(eq(playerContacts.athleteId, athleteId))
+    .orderBy(sql`${playerContacts.name} collate nocase`);
+}
+
+export async function getContact(contactId: string): Promise<ContactItem | null> {
+  const [row] = await db.select(contactColumns).from(playerContacts).where(eq(playerContacts.id, contactId)).limit(1);
+  return row ?? null;
+}
+
+/** How many contacts came from each of a player's files. */
+export async function contactsPerFile(athleteId: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ fileId: playerContacts.sourceFileId, n: count() })
+    .from(playerContacts)
+    .where(and(eq(playerContacts.athleteId, athleteId), isNotNull(playerContacts.sourceFileId)))
+    .groupBy(playerContacts.sourceFileId);
+  return new Map(rows.map((r) => [r.fileId as string, r.n]));
 }

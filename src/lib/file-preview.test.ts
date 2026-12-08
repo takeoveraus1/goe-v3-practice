@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
+import { IMPORT_LIMITS } from "@/config/files";
+
 vi.mock("server-only", () => ({}));
 const { makePreview, toSheet } = await import("./file-preview");
 
@@ -78,6 +80,19 @@ describe("showing uploaded files on the platform", () => {
     expect(sheet.rows).toHaveLength(1000);
     expect(sheet.totalRows).toBe(1500);
     expect(toSheet("Untitled", [["", "Email"], ["Coach", "c@example.com"]]).headers).toEqual(["Column 1", "Email"]);
+  });
+
+  it("reads everything, line breaks and all, when the rows are going into the contacts list", async () => {
+    const long = "x".repeat(500);
+    const csv = Buffer.from(`Name,Notes\nJamie,"First line\r\nSecond   line"\nSam,${long}\n`);
+    const shown = await makePreview("c.csv", csv);
+    const full = await makePreview("c.csv", csv, IMPORT_LIMITS);
+    if (shown.kind !== "table" || full.kind !== "table") throw new Error("not a table");
+    expect(shown.sheets[0].rows.map((r) => r[1].length)).toEqual([22, 300]);
+    expect(full.sheets[0].rows).toEqual([
+      ["Jamie", "First line\nSecond line"],
+      ["Sam", long],
+    ]);
   });
 
   it("reads plain text files", async () => {

@@ -17,6 +17,7 @@ import { isDemoStale, refreshDemoPlayers, renameDemoConsultantSteps } from "./de
 import { users } from "./schema";
 import { topUpDemoRoadmaps } from "./demo-plans";
 import { seedDemoSchedules, topUpDemoPhones } from "./demo-schedule";
+import { topUpDemoContacts } from "./demo-contacts";
 import { topUpDemoDetails } from "./demo-details";
 
 async function main() {
@@ -56,6 +57,9 @@ async function main() {
       // Demo athletes loaded before About me existed get their demo details (never overwrites).
       const details = await topUpDemoDetails(todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE));
       if (details) console.log(`✓ Added About me details for ${details} demo athlete(s).`);
+      // The first time contacts lists exist, Jordan gets a demo list (never again once anyone has contacts).
+      const contacts = await topUpDemoContacts(todayIn(process.env.APP_TIMEZONE || DEFAULT_TIMEZONE));
+      if (contacts) console.log(`✓ Added ${contacts} demo contacts for Jordan.`);
       // The demo coach is a generic "GOE Consultant" – no real names in the demo.
       await db.update(users).set({ name: "GOE Consultant" }).where(and(eq(users.email, "coach@goe.test"), inArray(users.name, ["Sam Taylor", "Hesh"])));
       await renameDemoConsultantSteps();

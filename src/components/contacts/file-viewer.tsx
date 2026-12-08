@@ -1,13 +1,19 @@
-import { ChevronLeft, Download } from "lucide-react";
+import { and, count, eq } from "drizzle-orm";
+import { ChevronLeft, Download, Info, ListPlus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { buttonClasses } from "@/components/ui/button";
+import { removeImportedContacts } from "@/app/actions/contacts";
+import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SavedNotice } from "@/components/v3/saved-notice";
 import { fileLabel, formatBytes, type DocBlock } from "@/config/files";
+import { db } from "@/db";
+import { playerContacts } from "@/db/schema";
+import { contactCount, importableSheets } from "@/lib/contacts";
 import type { ContactFileDetail } from "@/lib/contacts-data";
 import { formatDate, isoDateOf } from "@/lib/dates";
 import { viewerTimeZone } from "@/lib/today";
+import { ConfirmButton } from "./confirm-button";
 import { ContactsTable } from "./contacts-table";
 import { CellText, LinkedText } from "./linked-text";
 import { PdfView } from "./pdf-view";
@@ -86,12 +92,15 @@ export async function ContactFileViewer({
   forConsultant,
   playerName,
   saved,
+  children,
 }: {
   file: ContactFileDetail;
   backHref: string;
   forConsultant: boolean;
   playerName: string;
   saved?: string | string[];
+  /** Shown above the file – adding its rows to the contacts list. */
+  children?: ReactNode;
 }) {
   const timeZone = await viewerTimeZone();
   const src = `/api/files/${file.id}`;
@@ -103,7 +112,7 @@ export async function ContactFileViewer({
     <div>
       <Link href={backHref} className="mb-4 inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink">
         <ChevronLeft className="size-4" aria-hidden />
-        All contacts files
+        Uploaded files
       </Link>
       <SavedNotice saved={saved} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -119,6 +128,8 @@ export async function ContactFileViewer({
           Download
         </a>
       </div>
+
+      {children}
 
       <Card className="p-4 sm:p-5">
         {p.kind === "table" ? <ContactsTable sheets={p.sheets} /> : null}
@@ -137,5 +148,58 @@ export async function ContactFileViewer({
         {p.kind === "none" ? <p className="text-sm text-ink-3">{p.reason}</p> : null}
       </Card>
     </div>
+  );
+}
+
+/**
+ * Above an uploaded file: add its rows to the contacts list (or take them out
+ * again), or – for a PDF or photo – how to get those people into the list.
+ */
+export async function FileImportBar({ file, base, canEdit, forConsultant }: { file: ContactFileDetail; base: string; canEdit: boolean; forConsultant: boolean }) {
+  const importable = importableSheets(file.preview).length > 0;
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(playerContacts)
+    .where(and(eq(playerContacts.athleteId, file.athleteId), eq(playerContacts.sourceFileId, file.id)));
+  const inList = n ? `${contactCount(n)} in the list came from this file.` : null;
+
+  if (!canEdit) {
+    return inList ? <p className="mb-4 text-sm text-ink-3">{inList}</p> : null;
+  }
+  if (!importable) {
+    return (
+      <Card className="mb-4 flex items-start gap-3 p-4">
+        <Info className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
+        <p className="text-sm text-ink-2">
+          Contacts can&apos;t be read out of this file automatically. Add the people in it with{" "}
+          <Link href={`${base}/new`} className="font-medium text-practice hover:underline">
+            Add a contact
+          </Link>
+          , or upload the list as an Excel or CSV file.
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <Card className="mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-ink-2">{inList ?? `Add the people in this file to ${forConsultant ? "their" : "your"} contacts list – one entry each, ready to edit.`}</p>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <ButtonLink href={`${base}/files/${file.id}/import`} size="sm">
+          <ListPlus className="size-4" aria-hidden />
+          {inList ? "Add more from it" : forConsultant ? "Add to their contacts" : "Add to my contacts"}
+        </ButtonLink>
+        {n ? (
+          <ConfirmButton
+            action={removeImportedContacts}
+            fields={{ fileId: file.id }}
+            label="Take them out"
+            ariaLabel={`Take the ${contactCount(n)} from this file out of the list`}
+            question={`Take ${n === 1 ? "it" : `all ${n}`} out of the list, including any changes made since?`}
+            yesLabel="Yes, take them out"
+            pendingLabel="Removing…"
+          />
+        ) : null}
+      </div>
+    </Card>
   );
 }

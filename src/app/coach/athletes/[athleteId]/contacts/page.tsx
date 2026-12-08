@@ -1,23 +1,30 @@
 import type { Metadata } from "next";
-import { ContactsBody } from "@/components/contacts/contacts-body";
+import { ContactsHome } from "@/components/contacts/contacts-home";
 import { db } from "@/db";
 import { requireCoachOfAthlete } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "Contacts" };
 
-/** The player's contacts list. The consultant uploads for players they manage; anyone else's are view and download only. */
-export default async function CoachContactsPage({ params }: PageProps<"/coach/athletes/[athleteId]/contacts">) {
+/** The player's contacts list. The consultant keeps it for players they manage; anyone else's is see-and-download only. */
+export default async function CoachContactsPage({ params, searchParams }: PageProps<"/coach/athletes/[athleteId]/contacts">) {
   const { athleteId } = await params;
   const { profile } = await requireCoachOfAthlete(athleteId);
-  const player = await db.query.users.findFirst({ columns: { name: true }, where: (u, { eq }) => eq(u.id, athleteId) });
+  const [query, player] = await Promise.all([searchParams, db.query.users.findFirst({ columns: { name: true }, where: (u, { eq }) => eq(u.id, athleteId) })]);
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-5xl">
       <p className="mb-4 text-sm text-ink-3">
         {profile.managed
-          ? "Their list of coaches, scouts, recruiters and trainers. Upload a new version whenever it changes."
-          : "The player's list of coaches, scouts, recruiters and trainers. They upload these themselves – you can download them."}
+          ? "Their list of coaches, scouts, recruiters and trainers. Add people, keep it up to date, and note when they were last in touch."
+          : "The player's list of coaches, scouts, recruiters and trainers. They keep it themselves – you can see it and download it."}
       </p>
-      <ContactsBody athleteId={athleteId} forConsultant canUpload={profile.managed} canDelete={profile.managed} playerName={player?.name ?? "This player"} viewBase={`/coach/athletes/${athleteId}/contacts`} />
+      <ContactsHome
+        athleteId={athleteId}
+        base={`/coach/athletes/${athleteId}/contacts`}
+        canEdit={profile.managed}
+        forConsultant
+        playerName={player?.name ?? "This player"}
+        params={query}
+      />
     </div>
   );
 }

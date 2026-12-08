@@ -3,7 +3,7 @@ import { DomUtils, ElementType, parseDocument } from "htmlparser2";
 import mammoth from "mammoth";
 import Papa from "papaparse";
 import readXlsxFile from "read-excel-file/node";
-import { PREVIEW_LIMITS as L, extensionOf, fileTypeFor, type DocBlock, type FilePreview, type PreviewSheet } from "@/config/files";
+import { PREVIEW_LIMITS, extensionOf, fileTypeFor, type DocBlock, type FilePreview, type PreviewSheet, type ReadLimits } from "@/config/files";
 
 /**
  * Works out how an uploaded file is shown on the platform: spreadsheets become
@@ -14,15 +14,15 @@ import { PREVIEW_LIMITS as L, extensionOf, fileTypeFor, type DocBlock, type File
 
 const CANT_READ = "We couldn't read this file to show it here. You can still download it.";
 
-export async function makePreview(name: string, data: Buffer): Promise<FilePreview> {
+export async function makePreview(name: string, data: Buffer, L: ReadLimits = PREVIEW_LIMITS): Promise<FilePreview> {
   const type = fileTypeFor(name);
   if (!type) return { v: 1, kind: "none", reason: "This kind of file can't be shown on the platform. You can still download it." };
   try {
     switch (type.viewAs) {
       case "table":
-        return { v: 1, kind: "table", sheets: extensionOf(name) === "csv" ? [csvSheet(name, data)] : await xlsxSheets(data) };
+        return { v: 1, kind: "table", sheets: extensionOf(name) === "csv" ? [csvSheet(name, data, L)] : await xlsxSheets(data, L) };
       case "doc":
-        return { v: 1, kind: "doc", blocks: await docBlocks(data) };
+        return { v: 1, kind: "doc", blocks: await docBlocks(data, L) };
       case "text":
         return { v: 1, kind: "text", text: decodeText(data).slice(0, L.textChars) };
       case "pdf":
@@ -44,41 +44,49 @@ function decodeText(data: Buffer): string {
   }
 }
 
-const clean = (value: unknown): string => {
+function clean(value: unknown, L: ReadLimits): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return "";
     return value.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
-  return String(value).replace(/\s+/g, " ").trim().slice(0, L.cellChars);
-};
+  const s = String(value);
+  const tidy = L.lines
+    ? s
+        .replace(/\r\n?/g, "\n")
+        .replace(/[^\S\n]+/g, " ")
+        .replace(/ *\n */g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+    : s.replace(/\s+/g, " ");
+  return tidy.trim().slice(0, L.cellChars);
+}
 
 /** Rows of cells → a sheet: empty rows and columns dropped, the first row as headings, within the limits. */
-export function toSheet(name: string, cells: unknown[][]): PreviewSheet {
-  const rows = cells.map((r) => r.map(clean)).filter((r) => r.some((c) => c !== ""));
+export function toSheet(name: string, cells: unknown[][], L: ReadLimits = PREVIEW_LIMITS): PreviewSheet {
+  const rows = cells.map((r) => r.map((c) => clean(c, L))).filter((r) => r.some((c) => c !== ""));
   const width = Math.max(0, ...rows.map((r) => r.length));
   const keep = [...Array(width).keys()].filter((i) => rows.some((r) => (r[i] ?? "") !== "")).slice(0, L.columns);
   const grid = rows.map((r) => keep.map((i) => r[i] ?? ""));
   const [head = [], ...body] = grid;
   return {
     name: name.slice(0, 60),
-    headers: head.map((h, i) => h || `Column ${i + 1}`),
+    headers: head.map((h, i) => h.replace(/\s+/g, " ") || `Column ${i + 1}`),
     rows: body.slice(0, L.rows),
     totalRows: body.length,
   };
 }
 
-function csvSheet(name: string, data: Buffer): PreviewSheet {
+function csvSheet(name: string, data: Buffer, L: ReadLimits): PreviewSheet {
   // Everything stays as typed – "0400 000 000" keeps its leading zero.
   const parsed = Papa.parse<string[]>(decodeText(data), { skipEmptyLines: "greedy", preview: L.rows + 1 });
-  return toSheet(name.replace(/\.csv$/i, ""), parsed.data);
+  return toSheet(name.replace(/\.csv$/i, ""), parsed.data, L);
 }
 
-async function xlsxSheets(data: Buffer): Promise<PreviewSheet[]> {
+async function xlsxSheets(data: Buffer, L: ReadLimits): Promise<PreviewSheet[]> {
   // Numbers are kept as written in the cell rather than turned into floating point.
   const sheets = await readXlsxFile<string>(data, { parseNumber: (s) => s });
-  const shown = sheets.map((s) => toSheet(s.sheet, s.data)).filter((s) => s.rows.length > 0 || s.headers.length > 0);
-  return (shown.length ? shown : [toSheet(sheets[0]?.sheet ?? "Sheet 1", [])]).slice(0, L.sheets);
+  const shown = sheets.map((s) => toSheet(s.sheet, s.data, L)).filter((s) => s.rows.length > 0 || s.headers.length > 0);
+  return (shown.length ? shown : [toSheet(sheets[0]?.sheet ?? "Sheet 1", [], L)]).slice(0, L.sheets);
 }
 
 type DomNode = ReturnType<typeof parseDocument>["children"][number];
@@ -88,7 +96,7 @@ const isElement = (node: DomNode): node is DomElement => node.type === ElementTy
 const text = (node: Parameters<typeof DomUtils.textContent>[0]) => DomUtils.textContent(node).replace(/\s+/g, " ").trim();
 
 /** Word → headings, paragraphs, list items and tables, as plain text. Images and links' targets are dropped. */
-async function docBlocks(data: Buffer): Promise<DocBlock[]> {
+async function docBlocks(data: Buffer, L: ReadLimits): Promise<DocBlock[]> {
   const { value: html } = await mammoth.convertToHtml(
     { buffer: data },
     { externalFileAccess: false, convertImage: mammoth.images.imgElement(async () => ({ src: "" })) },

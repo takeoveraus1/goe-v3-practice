@@ -63,7 +63,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
       "Reminders after every session to log hours per focus area",
       "Weekly check-ins and journal",
       "Automated end-of-block report (PDF)",
-      "Keep your contacts list of coaches, scouts and recruiters (upload a spreadsheet or document)",
+      "Your contacts list of coaches, scouts and recruiters – bring it in from a spreadsheet, then add to it and keep it up to date here",
       "Technical support",
       "20-minute call with your consultant after each block to set up the next one",
     ],
