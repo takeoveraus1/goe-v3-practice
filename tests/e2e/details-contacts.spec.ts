@@ -302,8 +302,10 @@ test("Excel and Word tables become contacts; PDFs and photos are shown on screen
   for (const name of ["contacts.png", "contacts.pdf", "contacts.docx", "contacts.xlsx"]) {
     await page.getByRole("button", { name: `Delete ${name}` }).click();
     await page.getByRole("button", { name: "Yes, delete" }).click();
-    await expect(page.getByRole("button", { name: `Delete ${name}` })).toHaveCount(0);
+    // Wait for the file itself to go (the Delete button hides as soon as it asks "Yes, delete").
+    await expect(page.getByRole("link", { name: `View ${name}` })).toHaveCount(0);
   }
+  await expect(page.getByText("Nothing uploaded yet.")).toBeVisible();
 });
 
 test("the contacts list isn't on the free profile", async ({ page }) => {
