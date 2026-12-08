@@ -1,0 +1,1 @@
+ALTER TABLE `player_files` ADD `preview` text;

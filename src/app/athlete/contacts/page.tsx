@@ -24,7 +24,7 @@ export default async function MyContactsPage() {
         title="My contacts"
         description="Keep your list of coaches, scouts, recruiters and trainers here. Your consultant can see and download it too."
       />
-      <ContactsBody athleteId={user.id} forConsultant={false} canUpload={included} canDelete locked={!included} playerName={user.name} />
+      <ContactsBody athleteId={user.id} forConsultant={false} canUpload={included} canDelete locked={!included} playerName={user.name} viewBase="/athlete/contacts" />
     </div>
   );
 }

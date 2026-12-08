@@ -1,8 +1,8 @@
-import { Download, FileText, Lock } from "lucide-react";
+import { Download, Eye, FileText, Lock } from "lucide-react";
 import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { fileTypeFor, formatBytes } from "@/config/files";
+import { ACCEPTED_SUMMARY, fileLabel, formatBytes } from "@/config/files";
 import { listContactFiles } from "@/lib/contacts-data";
 import { formatDate, isoDateOf } from "@/lib/dates";
 import { viewerTimeZone } from "@/lib/today";
@@ -22,8 +22,11 @@ export async function ContactsBody({
   canDelete,
   locked = false,
   playerName,
+  viewBase,
 }: {
   athleteId: string;
+  /** Where each file opens on screen: `${viewBase}/${fileId}`. */
+  viewBase: string;
   forConsultant: boolean;
   /** The player (on a plan with contacts), or the consultant for a player they manage. */
   canUpload: boolean;
@@ -42,8 +45,8 @@ export async function ContactsBody({
             title="Upload a file"
             description={
               forConsultant
-                ? "Their list of coaches, scouts, recruiters and trainers – a spreadsheet, PDF, Word document or a photo."
-                : "Your list of coaches, scouts, recruiters and trainers – a spreadsheet, PDF, Word document or a photo. Upload a new version whenever it changes."
+                ? `Their list of coaches, scouts, recruiters and trainers – ${ACCEPTED_SUMMARY}. It shows on screen once it's uploaded.`
+                : `Your list of coaches, scouts, recruiters and trainers – ${ACCEPTED_SUMMARY}. It shows on screen once it's uploaded, and you can upload a new version whenever it changes.`
             }
           />
           <CardBody className="pt-1">
@@ -85,15 +88,21 @@ export async function ContactsBody({
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <FileText className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
                     <div className="min-w-0">
-                      <p className="break-words text-sm font-medium text-ink">{file.name}</p>
+                      <Link href={`${viewBase}/${file.id}`} className="break-words text-sm font-medium text-ink hover:text-practice hover:underline">
+                        {file.name}
+                      </Link>
                       <p className="text-xs text-ink-3">
-                        {fileTypeFor(file.name)?.label ?? "File"} · {formatBytes(file.size)} · added{" "}
+                        {fileLabel(file.name)} · {formatBytes(file.size)} · added{" "}
                         {formatDate(isoDateOf(file.createdAt, timeZone), { day: "numeric", month: "short", year: "numeric" })}
                         {file.byConsultant ? (forConsultant ? " by you" : " by your consultant") : forConsultant ? ` by ${first}` : ""}
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1 pl-8 sm:pl-0">
+                    <Link href={`${viewBase}/${file.id}`} className={buttonClasses("primary", "sm")} aria-label={`View ${file.name}`}>
+                      <Eye className="size-4" aria-hidden />
+                      View
+                    </Link>
                     <a href={`/api/files/${file.id}`} download className={buttonClasses("secondary", "sm")} aria-label={`Download ${file.name}`}>
                       <Download className="size-4" aria-hidden />
                       Download

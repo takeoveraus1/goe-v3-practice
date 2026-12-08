@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   skipped: "Marked as didn't happen.",
   coach: "You're now linked with your coach. They can see your plan and leave feedback on your check-ins.",
   details: "Details saved.",
+  "file-uploaded": "Uploaded – here's what's in it.",
   "player-added": "Player added. You fill in everything for them – start with Identity & Archetype and a training block.",
 };
 

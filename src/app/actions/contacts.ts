@@ -9,11 +9,12 @@
 import { and, count, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { MAX_FILES_PER_PLAYER, MAX_FILE_BYTES, cleanFileName, fileTypeFor, formatBytes } from "@/config/files";
+import { MAX_FILES_PER_PLAYER, cleanFileName, fileTypeFor, uploadProblem } from "@/config/files";
 import { db } from "@/db";
 import { playerFiles } from "@/db/schema";
 import { authorizeAthleteAccess, getCurrentUser, type SessionUser } from "@/lib/auth/dal";
 import type { FormState } from "@/lib/form-state";
+import { makePreview } from "@/lib/file-preview";
 import { isManagedPlayer } from "@/lib/managed-player";
 import { featureBlocked } from "@/lib/tiers";
 
@@ -36,25 +37,24 @@ export async function uploadContactsFile(_prev: FormState, formData: FormData): 
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return fileError("Choose a file to upload.");
+  const problem = uploadProblem(file.name, file.size);
   const type = fileTypeFor(file.name);
-  if (!type) return fileError("That kind of file can't be uploaded. Use a spreadsheet (Excel, Numbers or CSV), a PDF, a Word document or a photo.");
-  if (file.size > MAX_FILE_BYTES) return fileError(`That file is ${formatBytes(file.size)} – the limit is ${formatBytes(MAX_FILE_BYTES)}.`);
+  if (problem || !type) return fileError(problem ?? "That kind of file can't be uploaded.");
 
   const [{ n }] = await db.select({ n: count() }).from(playerFiles).where(and(eq(playerFiles.athleteId, athleteId), eq(playerFiles.kind, "contacts")));
   if (n >= MAX_FILES_PER_PLAYER) return fileError(`You can keep up to ${MAX_FILES_PER_PLAYER} files. Delete an old one first.`);
 
   const name = cleanFileName(file.name);
-  await db.insert(playerFiles).values({
-    athleteId,
-    kind: "contacts",
-    name,
-    contentType: type.type,
-    size: file.size,
-    data: Buffer.from(await file.arrayBuffer()),
-    uploadedBy: user.id,
-  });
+  const data = Buffer.from(await file.arrayBuffer());
+  // Read it now, so it can be shown on screen straight away.
+  const preview = await makePreview(name, data);
+  const [saved] = await db
+    .insert(playerFiles)
+    .values({ athleteId, kind: "contacts", name, contentType: type.type, size: file.size, data, preview, uploadedBy: user.id })
+    .returning({ id: playerFiles.id });
   revalidatePath("/", "layout");
-  return { success: `Uploaded ${name}.` };
+  // Straight to the file, shown on screen.
+  redirect(user.role === "coach" ? `/coach/athletes/${athleteId}/contacts/${saved.id}?saved=file-uploaded` : `/athlete/contacts/${saved.id}?saved=file-uploaded`);
 }
 
 /** Deleting is always allowed for your own files, even after moving to a plan without contacts. */

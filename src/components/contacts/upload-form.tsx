@@ -5,7 +5,7 @@ import { uploadContactsFile } from "@/app/actions/contacts";
 import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ACCEPTED_FILES, MAX_FILE_BYTES, fileTypeFor, formatBytes } from "@/config/files";
+import { ACCEPTED_FILES, ACCEPTED_SUMMARY, MAX_FILE_BYTES, formatBytes, uploadProblem } from "@/config/files";
 import { useFormAction } from "@/lib/use-form-action";
 
 /** Pick a file and upload it. Checks the type and size before sending anything. */
@@ -21,10 +21,7 @@ export function UploadContactsForm({ athleteId }: { athleteId?: string }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     const file = (event.currentTarget.elements.namedItem("file") as HTMLInputElement | null)?.files?.[0];
-    let problem: string | null = null;
-    if (!file) problem = "Choose a file to upload.";
-    else if (!fileTypeFor(file.name)) problem = "That kind of file can't be uploaded. Use a spreadsheet (Excel, Numbers or CSV), a PDF, a Word document or a photo.";
-    else if (file.size > MAX_FILE_BYTES) problem = `That file is ${formatBytes(file.size)} – the limit is ${formatBytes(MAX_FILE_BYTES)}.`;
+    const problem = file ? uploadProblem(file.name, file.size) : "Choose a file to upload.";
     if (problem) {
       event.preventDefault();
       setLocalError(problem);
@@ -38,7 +35,7 @@ export function UploadContactsForm({ athleteId }: { athleteId?: string }) {
   return (
     <form ref={form} onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
       {athleteId ? <input type="hidden" name="athleteId" value={athleteId} /> : null}
-      <Field label="File" htmlFor="contacts-file" error={error ?? undefined} hint={`Excel, Numbers, CSV, PDF, Word or a photo · up to ${formatBytes(MAX_FILE_BYTES)}.`} className="sm:flex-1">
+      <Field label="File" htmlFor="contacts-file" error={error ?? undefined} hint={`${ACCEPTED_SUMMARY} · up to ${formatBytes(MAX_FILE_BYTES)}.`} className="sm:flex-1">
         <input
           id="contacts-file"
           name="file"

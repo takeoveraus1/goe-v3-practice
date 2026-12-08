@@ -17,7 +17,7 @@ export default async function CoachContactsPage({ params }: PageProps<"/coach/at
           ? "Their list of coaches, scouts, recruiters and trainers. Upload a new version whenever it changes."
           : "The player's list of coaches, scouts, recruiters and trainers. They upload these themselves – you can download them."}
       </p>
-      <ContactsBody athleteId={athleteId} forConsultant canUpload={profile.managed} canDelete={profile.managed} playerName={player?.name ?? "This player"} />
+      <ContactsBody athleteId={athleteId} forConsultant canUpload={profile.managed} canDelete={profile.managed} playerName={player?.name ?? "This player"} viewBase={`/coach/athletes/${athleteId}/contacts`} />
     </div>
   );
 }

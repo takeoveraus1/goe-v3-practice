@@ -1,6 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { CONTACT_FILE_KINDS } from "../config/files";
+import { CONTACT_FILE_KINDS, type FilePreview } from "../config/files";
 import { HANDS } from "../config/player-details";
 import { TIERS } from "../config/tiers";
 
@@ -385,6 +385,8 @@ export const playerFiles = sqliteTable(
     contentType: text("content_type").notNull(),
     size: integer("size").notNull(),
     data: blob("data", { mode: "buffer" }).notNull(),
+    /** What's shown on screen (a table, a document's text…), worked out on upload. Null for older uploads until first viewed. */
+    preview: text("preview", { mode: "json" }).$type<FilePreview>(),
     uploadedBy: text("uploaded_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
