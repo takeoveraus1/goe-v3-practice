@@ -119,6 +119,16 @@ test("players on a paid plan upload their contacts list, and their consultant ca
 });
 
 test("Excel, Word, PDF and photo files show on screen too", async ({ page }) => {
+  // Behave like an older phone or browser: take away the very newest built-ins, which
+  // pdf.js's standard build relies on (players won't all have the latest browser).
+  await page.addInitScript(() => {
+    const strip = (target: object, names: string[]) => names.forEach((n) => delete (target as Record<string, unknown>)[n]);
+    strip(Map.prototype, ["getOrInsert", "getOrInsertComputed"]);
+    strip(WeakMap.prototype, ["getOrInsert", "getOrInsertComputed"]);
+    strip(Math, ["sumPrecise"]);
+    strip(Uint8Array.prototype, ["toHex", "toBase64", "setFromHex", "setFromBase64"]);
+    strip(Uint8Array, ["fromHex", "fromBase64"]);
+  });
   await login(page, "jordan@goe.test");
   const upload = async (name: string) => {
     await page.goto("/athlete/contacts");

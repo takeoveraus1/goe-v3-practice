@@ -17,9 +17,11 @@ export function PdfView({ src, name }: { src: string; name: string }) {
     const el = holder.current;
     (async () => {
       try {
-        const [pdfjs, response] = await Promise.all([import("pdfjs-dist"), fetch(src)]);
-        // Runs pdf.js on the page itself, so there's no separate worker file to serve.
-        await import("pdfjs-dist/build/pdf.worker.min.mjs");
+        // pdf.js's "legacy" build carries what older phones and browsers are missing; the
+        // standard build only runs on the very newest. Its worker runs on the page itself,
+        // so there's no separate worker file to serve.
+        const [pdfjs, response] = await Promise.all([import("pdfjs-dist/legacy/build/pdf.mjs"), fetch(src)]);
+        await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const task = pdfjs.getDocument({ data: new Uint8Array(await response.arrayBuffer()) });
         const pdf = await task.promise;
