@@ -48,7 +48,7 @@ export const TIER_META: Record<Tier, TierMeta> = {
     name: "Free profile",
     weeklyPrice: 0,
     priceNote: "Stays in the system",
-    who: "Players who'd rather not pay for now – their profile stays on the platform",
+    who: "Players who want to track their progress independently",
     included: ["Profile, archetype and history kept", "Your consultant can still see and direct your work", "No action steps, schedule, reminders, check-ins, reports or contacts list"],
     consultantTime: "No ongoing consultant time",
     features: [],
