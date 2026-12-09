@@ -1,6 +1,8 @@
 /**
  * A player's basic details ("About me"): reading and checking what was typed.
- * Everything is optional – a blank field is saved as empty.
+ * Players have to fill these in before they use the platform (see
+ * missingDetails); a consultant filling them in for a player they manage can
+ * leave any of them blank.
  */
 import { z } from "zod";
 import { HANDS, isPlayerPosition, type Hand } from "@/config/player-details";
@@ -48,6 +50,38 @@ export function detailsAreEmpty(d: PlayerDetailsValues | null | undefined): bool
     const v = d[k];
     return Array.isArray(v) ? v.length === 0 : v === null || v === "";
   });
+}
+
+/** Needed from every player. Socials and a highlights video are optional – not everyone has them. */
+export const REQUIRED_DETAILS = ["dateOfBirth", "basedIn", "heightCm", "hand", "positions", "team"] as const;
+/** Also needed from players under 18: their school, and a parent or guardian we can contact. */
+export const REQUIRED_UNDER_18 = ["school", "schoolFinishYear", "guardianName", "guardianPhone", "guardianEmail"] as const;
+export type RequiredDetail = (typeof REQUIRED_DETAILS)[number] | (typeof REQUIRED_UNDER_18)[number];
+
+export const REQUIRED_MESSAGE: Record<RequiredDetail, string> = {
+  dateOfBirth: "Enter your date of birth.",
+  basedIn: "Say where you're based.",
+  heightCm: "Enter your height in centimetres.",
+  hand: "Choose your dominant hand.",
+  positions: "Pick at least one position.",
+  team: "Enter your current club or team.",
+  school: "Enter your school – needed for players under 18.",
+  schoolFinishYear: "Enter the year you finish school – needed for players under 18.",
+  guardianName: "Needed for players under 18.",
+  guardianPhone: "Needed for players under 18.",
+  guardianEmail: "Needed for players under 18.",
+};
+
+/** The details a player still has to fill in (none once they're done). `today` is YYYY-MM-DD, for their age. */
+export function missingDetails(d: PlayerDetailsValues | null | undefined, today: string): RequiredDetail[] {
+  const v = d ?? EMPTY_DETAILS;
+  const blank = (k: RequiredDetail) => {
+    const value = v[k];
+    return Array.isArray(value) ? value.length === 0 : value === null || value === "";
+  };
+  // No date of birth yet: ask for everything, so nobody under 18 slips through.
+  const under18 = !v.dateOfBirth || ageOn(v.dateOfBirth, today) < 18;
+  return [...REQUIRED_DETAILS, ...(under18 ? REQUIRED_UNDER_18 : [])].filter(blank);
 }
 
 const HANDLE_RULES = {
@@ -138,8 +172,11 @@ const FIELDS = [
 
 export type DetailsResult = { ok: true; values: PlayerDetailsValues } | { ok: false; fieldErrors: Record<string, string> };
 
-/** Reads the About me form. `today` is YYYY-MM-DD, for checking the date of birth. */
-export function parseDetailsForm(formData: FormData, today: string): DetailsResult {
+/**
+ * Reads the About me form. `today` is YYYY-MM-DD, for checking the date of birth.
+ * With `required`, the player's own details have to be complete (see missingDetails).
+ */
+export function parseDetailsForm(formData: FormData, today: string, { required = false }: { required?: boolean } = {}): DetailsResult {
   const raw: Record<string, string> = {};
   for (const field of FIELDS) {
     const v = formData.get(field);
@@ -230,6 +267,20 @@ export function parseDetailsForm(formData: FormData, today: string): DetailsResu
   }
   const picked = [...new Set(formData.getAll("positions").map(String))];
   if (picked.some((p) => !isPlayerPosition(p))) fieldErrors.positions = "Pick from the listed positions.";
+  if (required) {
+    // Check what's missing against what was typed, so a bad date of birth still asks for the under-18 details.
+    const typed = parsed.success ? { ...parsed.data, positions: picked } : null;
+    const dob = typed?.dateOfBirth ?? null;
+    const asTyped: PlayerDetailsValues = typed ?? {
+      ...EMPTY_DETAILS,
+      ...Object.fromEntries(FIELDS.map((f) => [f, raw[f].trim() || null])),
+      positions: picked,
+    } as PlayerDetailsValues;
+    for (const key of missingDetails({ ...asTyped, dateOfBirth: dob }, today)) {
+      if (key === "dateOfBirth" && raw.dateOfBirth.trim()) continue; // already told what's wrong with it
+      fieldErrors[key] ??= REQUIRED_MESSAGE[key];
+    }
+  }
   if (!parsed.success || Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
   return { ok: true, values: { ...parsed.data, positions: picked } };
 }

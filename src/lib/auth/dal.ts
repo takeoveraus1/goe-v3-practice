@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
 import { athleteProfiles, users, type Role, type User } from "@/db/schema";
+import { aboutMeIncomplete } from "@/lib/about-me-gate";
 import { readSession } from "./session";
 import { homePathFor } from "./session-token";
 
@@ -32,7 +33,16 @@ export async function requireUser(role?: Role): Promise<SessionUser> {
   return user;
 }
 
-export const requireAthlete = () => requireUser("athlete");
+/**
+ * A signed-in player who has filled in About me. Until they have, every player
+ * page sends them there (About me itself and their account page use
+ * requireUser("athlete") instead).
+ */
+export async function requireAthlete(): Promise<SessionUser> {
+  const user = await requireUser("athlete");
+  if (await aboutMeIncomplete(user.id)) redirect("/athlete/about?welcome=1");
+  return user;
+}
 export const requireCoach = () => requireUser("coach");
 
 /** A coach viewing one of their own athletes. Anyone else gets a 404. */

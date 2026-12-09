@@ -1,13 +1,16 @@
 /**
  * About me details for the demo players (made-up people – handles start with
  * "goedemo", links go to example.com, and the phone numbers are from the range
- * set aside for fiction). Tom, the brand-new player, has none yet.
+ * set aside for fiction). Players have to fill these in before they can use the
+ * platform, so every demo player has a full set.
  */
 import { eq } from "drizzle-orm";
 import { db } from "./index";
 import { playerDetails, users } from "./schema";
 
-function demoDetails(today: string) {
+type DemoDetails = Omit<typeof playerDetails.$inferInsert, "athleteId" | "updatedAt" | "updatedBy">;
+
+function demoDetails(today: string): Record<string, DemoDetails> {
   const year = Number(today.slice(0, 4));
   return {
     "jordan@goe.test": {
@@ -42,19 +45,51 @@ function demoDetails(today: string) {
       guardianPhone: "+61491572549",
       guardianEmail: "lin.chen@example.com",
     },
+    "tom@goe.test": {
+      dateOfBirth: `${year - 17}-06-21`,
+      basedIn: "Penrith, NSW",
+      heightCm: 198,
+      hand: "right" as const,
+      positions: ["pf", "c"],
+      school: "GOE Demo College",
+      schoolFinishYear: year + 1,
+      team: "U18 club side (GOE demo)",
+      instagram: null,
+      xHandle: null,
+      highlightsUrl: null,
+      guardianName: "Ada Okafor",
+      guardianPhone: "+61491573120",
+      guardianEmail: "ada.okafor@example.com",
+    },
   };
 }
 
-/** Adds the demo details for demo players who don't have any. Never touches anyone else. */
+/**
+ * Adds the demo details for demo players who don't have any, and fills in any
+ * blanks for ones who do (so no demo player is stuck on About me). What's
+ * already there is kept. Never touches anyone else.
+ */
 export async function topUpDemoDetails(today: string): Promise<number> {
-  let added = 0;
+  let changed = 0;
   for (const [email, details] of Object.entries(demoDetails(today))) {
     const user = await db.query.users.findFirst({ columns: { id: true }, where: eq(users.email, email) });
     if (!user) continue;
-    const existing = await db.query.playerDetails.findFirst({ columns: { athleteId: true }, where: eq(playerDetails.athleteId, user.id) });
-    if (existing) continue;
-    await db.insert(playerDetails).values({ athleteId: user.id, ...details, updatedAt: Date.now(), updatedBy: user.id });
-    added++;
+    const existing = await db.query.playerDetails.findFirst({ where: eq(playerDetails.athleteId, user.id) });
+    if (!existing) {
+      await db.insert(playerDetails).values({ athleteId: user.id, ...details, updatedAt: Date.now(), updatedBy: user.id });
+      changed++;
+      continue;
+    }
+    const blanks: Record<string, unknown> = {};
+    for (const key of Object.keys(details) as (keyof DemoDetails)[]) {
+      const now = existing[key];
+      const isBlank = Array.isArray(now) ? now.length === 0 : now === null || now === undefined || now === "";
+      if (isBlank && details[key] != null) blanks[key] = details[key];
+    }
+    if (Object.keys(blanks).length) {
+      await db.update(playerDetails).set({ ...blanks, updatedAt: Date.now() }).where(eq(playerDetails.athleteId, user.id));
+      changed++;
+    }
   }
-  return added;
+  return changed;
 }

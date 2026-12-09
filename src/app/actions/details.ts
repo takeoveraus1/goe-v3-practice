@@ -23,7 +23,8 @@ export async function savePlayerDetails(_prev: FormState, formData: FormData): P
     return { error: "You can't change this player's details." };
   }
 
-  const result = parseDetailsForm(formData, await today());
+  // Players have to fill in their own details in full; a consultant can leave gaps for a player they manage.
+  const result = parseDetailsForm(formData, await today(), { required: user.role === "athlete" });
   if (!result.ok) return { error: "Please fix the highlighted fields.", fieldErrors: result.fieldErrors };
 
   const values = { ...result.values, updatedAt: Date.now(), updatedBy: user.id };

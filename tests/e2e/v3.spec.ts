@@ -42,19 +42,37 @@ test("a new athlete signs up and joins their coach with the invite code", async 
   await page.getByLabel("Mobile number").fill("0491 570 110");
   await page.getByRole("button", { name: /Create account/ }).click();
 
-  // First, a few basics about them.
+  // First, About me – it has to be filled in before anything else. No skipping, and no menu yet.
   await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
   await expect(page.getByRole("heading", { name: "Welcome, Riley! Tell us about you" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Skip for now" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveCount(0);
+  await page.goto("/athlete");
+  await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
+  await page.goto("/athlete/week");
+  await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
+
+  // Riley is 17, so their school and a parent or guardian are needed too.
   await page.getByLabel("Date of birth").fill("2009-05-20");
   await page.getByLabel("Instagram").fill("not a handle!");
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page.getByText("That doesn't look like an Instagram handle.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Enter your current club or team.")).toBeVisible();
+  await expect(page.getByText("Pick at least one position.")).toBeVisible();
+  await expect(page.getByText("Needed for players under 18.", { exact: true })).toHaveCount(3);
   await expect(page.getByLabel("Date of birth")).toHaveValue("2009-05-20");
   await page.getByLabel("Instagram").fill("https://www.instagram.com/riley.park.demo/");
   await page.getByLabel("X (Twitter)").fill("@rileypark_demo");
+  await page.getByLabel("Where you're based").fill("Hornsby, NSW");
+  await page.getByLabel("Height (cm)").fill("181");
+  await page.getByLabel("Dominant hand").selectOption("right");
   await page.getByText("Point guard").click();
   await page.getByLabel("School", { exact: true }).fill("Demo High");
+  await page.getByLabel("Year finishing school (class of)").fill("2027");
+  await page.getByLabel("Current club or team(s)").fill("Hornsby U18");
   await page.getByLabel("Parent or guardian's name").fill("Alex Park");
+  await page.getByLabel("Parent or guardian's mobile").fill("0491 570 156");
+  await page.getByLabel("Parent or guardian's email").fill("alex.park@example.com");
   await page.getByRole("button", { name: "Save and continue" }).click();
 
   await expect(page).toHaveURL(/\/athlete\?saved=details$/);

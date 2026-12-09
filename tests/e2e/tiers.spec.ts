@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { login } from "./helpers";
+import { fillAboutMe, login } from "./helpers";
 
 /** Service tiers: each plan only opens what it includes. */
 
@@ -74,11 +74,9 @@ test("the coach changes a player's plan and their access follows straight away",
   await page.getByRole("radio", { name: /^No subscription Free profile/ }).check({ force: true });
   await page.getByLabel("Coach invite code (optional)").fill("GOEDEMO");
   await page.getByRole("button", { name: /Create account/ }).click();
-  // New players are asked about themselves first; they can skip it.
+  // New players fill in About me first.
   await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
-  await page.getByRole("link", { name: "Skip for now" }).click();
-  await expect(page).toHaveURL(/\/athlete$/);
-  await expect(page.getByText("Tell us about you")).toBeVisible();
+  await fillAboutMe(page);
   await expect(page.getByRole("link", { name: "This week" })).toHaveCount(0);
   await expect(page.locator("main h2", { hasText: "Action Steps" })).toHaveCount(0);
 

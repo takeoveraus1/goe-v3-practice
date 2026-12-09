@@ -47,6 +47,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
 
 export function TabBar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  if (!items.length) return null;
   return (
     <nav
       aria-label="Main"

@@ -7,7 +7,8 @@ import { V3Shell } from "@/components/v3/v3-shell";
 import { hasFeature, type Tier } from "@/config/tiers";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { requireAthlete } from "@/lib/auth/dal";
+import { requireUser } from "@/lib/auth/dal";
+import { aboutMeIncomplete } from "@/lib/about-me-gate";
 import { getAthleteTier } from "@/lib/tiers";
 
 /** The player's menu: only what their plan includes, plus "My plan". */
@@ -30,13 +31,16 @@ function navFor(tier: Tier): NavItem[] {
 }
 
 export default async function V3AthleteLayout({ children }: LayoutProps<"/athlete">) {
-  const user = await requireAthlete();
-  const [row, tier] = await Promise.all([
+  // Not requireAthlete: About me (which a new player has to fill in first) lives inside this layout too.
+  const user = await requireUser("athlete");
+  const [row, tier, incomplete] = await Promise.all([
     db.query.users.findFirst({ columns: { timeZone: true }, where: eq(users.id, user.id) }),
     getAthleteTier(user.id),
+    aboutMeIncomplete(user.id),
   ]);
   return (
-    <V3Shell user={user} nav={navFor(tier)} homeHref="/athlete">
+    // No menu until About me is filled in: there's nowhere else to go yet.
+    <V3Shell user={user} nav={incomplete ? [] : navFor(tier)} homeHref="/athlete">
       <SaveTimeZone saved={row?.timeZone ?? null} save={reportTimeZone} />
       {children}
     </V3Shell>

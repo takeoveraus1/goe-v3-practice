@@ -1,6 +1,4 @@
-import { IdCard } from "lucide-react";
 import type { ReactNode } from "react";
-import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HAND_NAME, positionsLabel } from "@/config/player-details";
 import { formatDate } from "@/lib/dates";
@@ -84,21 +82,5 @@ export function PlayerDetailsView({ details, today, playerName }: { details: Pla
         )}
       </Card>
     </div>
-  );
-}
-
-/** On the player's dashboard until they've added their details. */
-export function DetailsPrompt() {
-  return (
-    <Card className="mb-4 border-accent/40 p-5">
-      <p className="flex items-center gap-2 font-medium">
-        <IdCard className="size-4 text-accent" aria-hidden />
-        Tell us about you
-      </p>
-      <p className="mt-1 mb-3 text-sm text-ink-3">Your date of birth, socials, school and team help your consultant get to know you. It takes about two minutes.</p>
-      <ButtonLink href="/athlete/about" size="sm">
-        Add my details
-      </ButtonLink>
-    </Card>
   );
 }

@@ -9,3 +9,16 @@ export async function login(page: Page, email: string) {
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }
+
+/** A new player has to fill in About me before anything else. This fills in what an adult player needs. */
+export async function fillAboutMe(page: Page) {
+  await expect(page).toHaveURL(/\/athlete\/about/);
+  await page.getByLabel("Date of birth").fill("2000-05-20");
+  await page.getByLabel("Where you're based").fill("Parramatta, NSW");
+  await page.getByLabel("Height (cm)").fill("188");
+  await page.getByLabel("Dominant hand").selectOption("right");
+  await page.getByText("Shooting guard").click();
+  await page.getByLabel("Current club or team(s)").fill("Demo club");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/\/athlete\?saved=details$/);
+}

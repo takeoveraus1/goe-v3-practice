@@ -13,7 +13,9 @@ import { useFormAction } from "@/lib/use-form-action";
 
 /**
  * About me: date of birth, where they're based, school and team, socials and
- * highlights, and a parent or guardian. Everything is optional.
+ * highlights, and a parent or guardian. Players have to fill it in (socials and
+ * highlights are optional; school and a parent or guardian only for under-18s).
+ * A consultant filling it in for a player they manage can leave gaps.
  */
 export function PlayerDetailsForm({
   defaults,
@@ -26,13 +28,15 @@ export function PlayerDetailsForm({
   cancelHref: string;
   /** Set when a consultant fills this in for a player they manage. */
   athleteId?: string;
-  /** Straight after signing up: "Skip for now" instead of "Cancel". */
+  /** Before a player can use the platform: no way out until it's saved. */
   welcome?: boolean;
   forConsultant?: boolean;
 }) {
   const { state, onSubmit, pending } = useFormAction(savePlayerDetails);
   const e = state.fieldErrors ?? {};
   const their = forConsultant ? "their" : "your";
+  // Players have to fill most of this in, so the few optional fields say so.
+  const optional = (label: string) => (forConsultant ? label : `${label} (optional)`);
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {athleteId ? <input type="hidden" name="athleteId" value={athleteId} /> : null}
@@ -76,7 +80,7 @@ export function PlayerDetailsForm({
         </fieldset>
       </Section>
 
-      <Section title="School and team">
+      <Section title="School and team" description={forConsultant ? undefined : "School is needed if you're under 18."}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="School" htmlFor="school" error={e.school}>
             <Input id="school" name="school" maxLength={100} defaultValue={defaults.school ?? ""} />
@@ -92,19 +96,22 @@ export function PlayerDetailsForm({
 
       <Section title="Socials and highlights" description={`So ${forConsultant ? "you" : "your consultant"} can see ${their} game and how ${forConsultant ? "they present themselves" : "you present yourself"} to coaches and scouts.`}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Instagram" htmlFor="instagram" error={e.instagram} hint={`${forConsultant ? "Their" : "Your"} handle, or a link to the profile.`}>
+          <Field label={optional("Instagram")} htmlFor="instagram" error={e.instagram} hint={`${forConsultant ? "Their" : "Your"} handle, or a link to the profile.`}>
             <Input id="instagram" name="instagram" autoComplete="off" autoCapitalize="none" placeholder="@handle" defaultValue={defaults.instagram ? `@${defaults.instagram}` : ""} />
           </Field>
-          <Field label="X (Twitter)" htmlFor="xHandle" error={e.xHandle} hint={`${forConsultant ? "Their" : "Your"} handle, or a link to the profile.`}>
+          <Field label={optional("X (Twitter)")} htmlFor="xHandle" error={e.xHandle} hint={`${forConsultant ? "Their" : "Your"} handle, or a link to the profile.`}>
             <Input id="xHandle" name="xHandle" autoComplete="off" autoCapitalize="none" placeholder="@handle" defaultValue={defaults.xHandle ? `@${defaults.xHandle}` : ""} />
           </Field>
-          <Field label="Highlights video" htmlFor="highlightsUrl" error={e.highlightsUrl} className="sm:col-span-2" hint="A link to a highlights reel or game tape – YouTube, Hudl or similar.">
+          <Field label={optional("Highlights video")} htmlFor="highlightsUrl" error={e.highlightsUrl} className="sm:col-span-2" hint="A link to a highlights reel or game tape – YouTube, Hudl or similar.">
             <Input id="highlightsUrl" name="highlightsUrl" type="url" inputMode="url" placeholder="https://" defaultValue={defaults.highlightsUrl ?? ""} />
           </Field>
         </div>
       </Section>
 
-      <Section title="Parent or guardian" description="For players under 18: someone we can contact about trials, travel and anything that needs a parent's OK.">
+      <Section
+        title="Parent or guardian"
+        description={`${forConsultant ? "For" : "Needed for"} players under 18: someone we can contact about trials, travel and anything that needs a parent's OK.`}
+      >
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Parent or guardian's name" htmlFor="guardianName" error={e.guardianName}>
             <Input id="guardianName" name="guardianName" autoComplete="off" maxLength={80} defaultValue={defaults.guardianName ?? ""} />
@@ -121,9 +128,11 @@ export function PlayerDetailsForm({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <FormMessage state={state} />
         <div className="flex justify-end gap-2">
-          <ButtonLink href={cancelHref} variant="ghost">
-            {welcome ? "Skip for now" : "Cancel"}
-          </ButtonLink>
+          {welcome ? null : (
+            <ButtonLink href={cancelHref} variant="ghost">
+              Cancel
+            </ButtonLink>
+          )}
           <SubmitButton pending={pending} size="lg">
             {welcome ? "Save and continue" : "Save"}
           </SubmitButton>
