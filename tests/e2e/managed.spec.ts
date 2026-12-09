@@ -22,7 +22,13 @@ test("a consultant adds a player they manage, fills in their plan, and removes t
   await expect(page.getByRole("button", { name: "Change plan" })).toHaveCount(0);
   const base = new URL(page.url()).pathname;
 
-  // A training block starting this week.
+  // The plan is set up in order: Identity & Archetype first, then a training block starting this week.
+  await page.goto(`${base}/blocks/new`);
+  await expect(page.getByRole("heading", { name: "Do Identity & Archetype first" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to Identity & Archetype" }).click();
+  await page.getByLabel("Primary archetype").selectOption({ label: "Rim Protector" });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Identity & Archetype saved.")).toBeVisible();
   await page.goto(`${base}/blocks/new`);
   await page.getByLabel("Block name").fill("Managed block");
   await page.getByLabel("First week (starts on the Monday)").fill(today());

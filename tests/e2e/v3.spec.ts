@@ -143,11 +143,21 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   await expect(page.getByText("Set up the plan in this order")).toBeVisible();
   await expect(page.getByRole("link", { name: /Identity & Archetype\s*Do this next/ })).toBeVisible();
   // Tom is on the free profile: three parts to set up, and no Action Steps.
-  await expect(page.getByRole("link", { name: /Do this next|To do/ })).toHaveCount(3);
   await expect(page.locator("main h2", { hasText: "Action Steps" })).toHaveCount(0);
+  // Each part opens once the one before it is done.
+  await expect(page.getByLabel(/locked until the step before it is done/)).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /^Training Block/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New block" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Do Identity & Archetype first" })).toHaveCount(2);
+  await page.goto("/athlete/roadmap");
+  await expect(page.getByRole("heading", { name: "Do Identity & Archetype first" })).toBeVisible();
+  await expect(page.getByLabel("Team", { exact: true })).toHaveCount(0);
+  await page.goto("/athlete/blocks/new");
+  await expect(page.getByRole("heading", { name: "Do Identity & Archetype first" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to Identity & Archetype" }).click();
+  await expect(page).toHaveURL(/\/athlete\/profile$/);
 
   // 1. Identity & Archetype.
-  await page.goto("/athlete/profile");
   await page.getByLabel("Primary archetype").selectOption({ label: "Rim Protector" });
   await page.getByText("Off-season", { exact: true }).click();
   await page.getByText("Coming back from injury", { exact: true }).click();
@@ -178,6 +188,10 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   // 3. Player Roadmap: team, role and year, plus a milestone.
   await expect(page.getByRole("link", { name: /Player Roadmap\s*Do this next/ })).toBeVisible();
   await page.goto("/athlete/roadmap");
+  // It's a 3-year roadmap: the years start three years from now.
+  const thisYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric" }).format(new Date()));
+  await expect(page.getByLabel("By")).toHaveValue(String(thisYear + 3));
+  await expect(page.getByLabel("By").locator("option").first()).toHaveText(String(thisYear + 3));
   await page.getByLabel("Team", { exact: true }).fill("Sydney Kings");
   await page.getByLabel("Role in that team").fill("Starting centre");
   await page.getByLabel("Milestone 1 date").fill("2027-03-01");

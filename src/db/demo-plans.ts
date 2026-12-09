@@ -7,7 +7,7 @@
  *   Tom    – nothing set up yet, to show the empty starting point.
  */
 import { eq, inArray } from "drizzle-orm";
-import type { V3Trend } from "../config/v3";
+import { V3_AIM_YEARS_MIN, type V3Trend } from "../config/v3";
 import { addDays, startOfWeek } from "../lib/dates";
 import { db } from "./index";
 import {
@@ -31,7 +31,7 @@ const at = (iso: string, hour = 9) => Date.parse(`${iso}T${String(hour).padStart
 
 /** Player Roadmap for the demo athletes: where they're aiming to be in about three years. */
 function demoAims(today: string) {
-  const year = Number(today.slice(0, 4)) + 3;
+  const year = Number(today.slice(0, 4)) + V3_AIM_YEARS_MIN;
   return {
     "jordan@goe.test": { aimTeam: "A US college program (NCAA Division 1)", aimRole: "Starting point guard", aimYear: year },
     "mia@goe.test": { aimTeam: "Australian U20 women's national team", aimRole: "Starting wing and lockdown defender", aimYear: year },

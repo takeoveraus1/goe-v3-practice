@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { v3NextSetupStep, v3SetupSteps } from "./setup";
+import { v3NextSetupStep, v3SetupLock, v3SetupSteps } from "./setup";
 
 describe("plan set-up order", () => {
   it("goes Identity & Archetype, Training Block, Player Roadmap, Action Steps", () => {
@@ -29,5 +29,30 @@ describe("plan set-up order", () => {
     const steps = v3SetupSteps({ profile: { primaryArchetype: "slasher", aimTeam: "Sydney Kings", aimRole: null }, blockCount: 1, stepCount: 0, includeSteps: false });
     expect(steps.map((s) => s.key)).toEqual(["identity", "block", "roadmap"]);
     expect(v3NextSetupStep(steps)).toBeNull();
+  });
+
+  it("opens each part only once the one before it is done", () => {
+    const fresh = v3SetupSteps({ profile: null, blockCount: 0, stepCount: 0 });
+    expect(v3SetupLock(fresh, "identity")).toBeNull();
+    expect(v3SetupLock(fresh, "block")?.key).toBe("identity");
+    expect(v3SetupLock(fresh, "roadmap")?.key).toBe("identity");
+    expect(v3SetupLock(fresh, "steps")?.key).toBe("identity");
+
+    const withIdentity = v3SetupSteps({ profile: { primaryArchetype: "slasher", aimTeam: null, aimRole: null }, blockCount: 0, stepCount: 0 });
+    expect(v3SetupLock(withIdentity, "block")).toBeNull();
+    expect(v3SetupLock(withIdentity, "roadmap")?.key).toBe("block");
+    expect(v3SetupLock(withIdentity, "steps")?.key).toBe("block");
+
+    const withBlock = v3SetupSteps({ profile: { primaryArchetype: "slasher", aimTeam: null, aimRole: null }, blockCount: 1, stepCount: 0 });
+    expect(v3SetupLock(withBlock, "roadmap")).toBeNull();
+    expect(v3SetupLock(withBlock, "steps")?.key).toBe("roadmap");
+  });
+
+  it("never locks a part that's already filled in", () => {
+    // e.g. an older plan with a roadmap but no archetype yet.
+    const steps = v3SetupSteps({ profile: { primaryArchetype: null, aimTeam: "Sydney Kings", aimRole: null }, blockCount: 0, stepCount: 2 });
+    expect(v3SetupLock(steps, "roadmap")).toBeNull();
+    expect(v3SetupLock(steps, "steps")).toBeNull();
+    expect(v3SetupLock(steps, "block")?.key).toBe("identity");
   });
 });

@@ -18,6 +18,10 @@ export const V3_MAX_CATEGORIES = 4;
 export const V3_MAX_REVIEW_POINTS = 4;
 export const V3_MAX_STEPS = 8;
 export const V3_MAX_MILESTONES = 8;
+
+/** The roadmap's "By" year: from three years out (it's a 3-year roadmap) up to ten. */
+export const V3_AIM_YEARS_MIN = 3;
+export const V3_AIM_YEARS_MAX = 10;
 /** Longest block allowed, in weeks. */
 export const V3_BLOCK_MAX_WEEKS = 26;
 /** Most hours a focus area can be targeted for in one block. */

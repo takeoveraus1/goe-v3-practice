@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { saveV3Roadmap } from "@/app/actions/v3";
 import { Field, FieldError, Input, Select } from "@/components/ui/field";
-import { V3_MAX_MILESTONES } from "@/config/v3";
+import { V3_AIM_YEARS_MAX, V3_AIM_YEARS_MIN, V3_MAX_MILESTONES } from "@/config/v3";
 import { useFormAction } from "@/lib/use-form-action";
 import { AddRowButton, FormFooter, rowKey, RowControls, Section } from "./form-bits";
 
@@ -29,6 +29,8 @@ export function V3RoadmapForm({
   cancelHref: string;
 }) {
   const { state, onSubmit, pending } = useFormAction(saveV3Roadmap);
+  // It's a 3-year roadmap, so the years start three years from now.
+  const firstYear = thisYear + V3_AIM_YEARS_MIN;
   const e = state.fieldErrors ?? {};
   const [rows, setRows] = useState<MilestoneRow[]>(() => {
     const initial = defaults.map((m) => ({ key: rowKey(), date: m.date, title: m.title, detail: m.detail ?? "" }));
@@ -48,8 +50,8 @@ export function V3RoadmapForm({
             <Input id="aimRole" name="aimRole" defaultValue={aim.role ?? ""} maxLength={100} />
           </Field>
           <Field label="By" htmlFor="aimYear" error={e.aimYear}>
-            <Select id="aimYear" name="aimYear" defaultValue={String(aim.year ?? thisYear + 3)}>
-              {Array.from({ length: 8 }, (_, i) => thisYear + i).map((y) => (
+            <Select id="aimYear" name="aimYear" defaultValue={String(aim.year && aim.year >= firstYear ? aim.year : firstYear)}>
+              {Array.from({ length: V3_AIM_YEARS_MAX - V3_AIM_YEARS_MIN + 1 }, (_, i) => firstYear + i).map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>

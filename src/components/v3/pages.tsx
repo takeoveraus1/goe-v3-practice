@@ -1,4 +1,4 @@
-import { ChevronLeft, NotebookPen } from "lucide-react";
+import { ChevronLeft, Lock, NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -9,7 +9,8 @@ import type { Role } from "@/db/schema";
 import { addDays, formatDate } from "@/lib/dates";
 import { today as getToday } from "@/lib/today";
 import { v3StartedWeeks, v3WeekRange } from "@/lib/v3/blocks";
-import { getV3Plan } from "@/lib/v3/data";
+import { getV3Plan, type V3Plan } from "@/lib/v3/data";
+import { V3_SETUP_HREF, v3PlanSetupSteps, v3SetupLock, type V3SetupStepKey } from "@/lib/v3/setup";
 import { CheckInHistory } from "./check-in-history";
 import { V3BlockForm, type V3BlockDefaults } from "./forms/block-form";
 import { V3CheckInForm } from "./forms/check-in-form";
@@ -108,8 +109,33 @@ export async function ProfileEditBody({ athleteId, base }: BodyProps) {
   );
 }
 
+/** In place of a part of the plan that can't be started yet: what to do first. */
+function setupLocked(plan: V3Plan, key: V3SetupStepKey, base: string, title: string): ReactNode | null {
+  const lock = v3SetupLock(v3PlanSetupSteps(plan), key);
+  if (!lock) return null;
+  return (
+    <>
+      <EditHeader base={base} title={title} />
+      <Card className="max-w-lg p-6 text-center sm:p-8">
+        <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-surface-2 text-ink-3">
+          <Lock className="size-5" aria-hidden />
+        </span>
+        <h2 className="mt-4 text-lg font-semibold">Do {lock.label} first</h2>
+        <p className="mt-2 text-sm text-ink-3">
+          The plan is set up in order, one part at a time. {title} opens once {lock.label} is done.
+        </p>
+        <ButtonLink href={`${base}${V3_SETUP_HREF[lock.key]}`} className="mt-5">
+          Go to {lock.label}
+        </ButtonLink>
+      </Card>
+    </>
+  );
+}
+
 export async function GoalsEditBody({ athleteId, base }: BodyProps) {
   const { plan } = await loadPlan(athleteId);
+  const locked = setupLocked(plan, "steps", base, "Action Steps");
+  if (locked) return locked;
   const defaults: Record<string, V3GoalDefaults> = {};
   for (const goal of Object.values(plan.goals)) {
     if (!goal) continue;
@@ -130,6 +156,8 @@ export async function GoalsEditBody({ athleteId, base }: BodyProps) {
 
 export async function RoadmapEditBody({ athleteId, base }: BodyProps) {
   const { plan, today } = await loadPlan(athleteId);
+  const locked = setupLocked(plan, "roadmap", base, "Player Roadmap");
+  if (locked) return locked;
   return (
     <>
       <EditHeader base={base} title="Player Roadmap" description="Where you're aiming to be in about three years – which team, and what role in that team – and the milestones on the way." />
@@ -166,6 +194,9 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
       </>
     );
   }
+
+  const locked = setupLocked(plan, "block", base, "Training Block");
+  if (locked) return locked;
 
   // A new block starts the Monday after the last one finishes (or this week's Monday), and runs four weeks.
   const last = plan.blocks.at(-1);

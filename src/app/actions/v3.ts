@@ -13,6 +13,8 @@ import { z } from "zod";
 import {
   isV3Archetype,
   isV3Context,
+  V3_AIM_YEARS_MAX,
+  V3_AIM_YEARS_MIN,
   V3_BLOCK_MAX_WEEKS,
   V3_GOAL_HORIZONS,
   V3_MAX_CATEGORIES,
@@ -45,6 +47,7 @@ import { blockDatesFor, rangesOverlap, v3BlockLengthDays, v3StartedWeeks } from 
 import { optionalText } from "@/lib/validation";
 import { v3PlanPath } from "@/lib/v3/paths";
 import { featureBlocked } from "@/lib/tiers";
+import { v3SetupBlocked } from "@/lib/v3/setup-lock";
 
 const NOT_ALLOWED: FormState = { error: "You can't edit this athlete's plan." };
 
@@ -144,6 +147,11 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
   const { startDate, endDate } = blockDatesFor(parsed.data.startDate, parsed.data.weeks);
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
+  // The plan is set up in order: a first block waits for Identity & Archetype.
+  if (!blockId) {
+    const locked = await v3SetupBlocked(athleteId, "block");
+    if (locked) return { error: locked };
+  }
 
   const fieldErrors: Record<string, string> = {};
 
@@ -270,7 +278,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
   const athleteId = str(formData, "athleteId");
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
-  const blocked = await featureBlocked(user, athleteId, "action_steps");
+  const blocked = (await featureBlocked(user, athleteId, "action_steps")) ?? (await v3SetupBlocked(athleteId, "steps"));
   if (blocked) return { error: blocked };
 
   const fieldErrors: Record<string, string> = {};
@@ -355,6 +363,8 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
   const athleteId = str(formData, "athleteId");
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
+  const locked = await v3SetupBlocked(athleteId, "roadmap");
+  if (locked) return { error: locked };
 
   const rows = indexedRows(formData, "milestone", ["date", "title", "detail"] as const);
   const fieldErrors: Record<string, string> = {};
@@ -367,8 +377,9 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
   const aimYear = aimYearText ? Number(aimYearText) : null;
   if (aimTeam.length > 100) fieldErrors.aimTeam = "Keep the team under 100 characters.";
   if (aimRole.length > 100) fieldErrors.aimRole = "Keep the role under 100 characters.";
-  if (aimYear !== null && (!Number.isInteger(aimYear) || aimYear < thisYear || aimYear > thisYear + 10)) {
-    fieldErrors.aimYear = `Pick a year between ${thisYear} and ${thisYear + 10}.`;
+  const [minYear, maxYear] = [thisYear + V3_AIM_YEARS_MIN, thisYear + V3_AIM_YEARS_MAX];
+  if (aimYear !== null && (!Number.isInteger(aimYear) || aimYear < minYear || aimYear > maxYear)) {
+    fieldErrors.aimYear = `Pick a year between ${minYear} and ${maxYear}.`;
   }
 
   if (rows.length > V3_MAX_MILESTONES) fieldErrors.milestones = `Up to ${V3_MAX_MILESTONES} milestones.`;

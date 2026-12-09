@@ -1,4 +1,4 @@
-import { Check, CircleDashed, FileText, Flag, NotebookPen, Pencil, Plus } from "lucide-react";
+import { Check, CircleDashed, FileText, Flag, Lock, NotebookPen, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,7 @@ import type { Role } from "@/db/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, relativeDay } from "@/lib/dates";
 import type { V3BlockView, V3GoalView, V3Plan } from "@/lib/v3/data";
-import { v3NextSetupStep, v3SetupSteps, type V3SetupStepKey } from "@/lib/v3/setup";
+import { V3_SETUP_HREF, v3NextSetupStep, v3PlanSetupSteps, v3SetupLock, type V3SetupStep } from "@/lib/v3/setup";
 import { StepToggle } from "./step-toggle";
 import { TrendLegend, TrendMark } from "./trend";
 import type { Feature } from "@/config/tiers";
@@ -88,32 +88,30 @@ export function CheckInStatusLine({ block, today }: { block: V3BlockView; today:
   );
 }
 
-const SETUP_HREF: Record<V3SetupStepKey, string> = { identity: "/profile", block: "/blocks/new", roadmap: "/roadmap", steps: "/goals" };
+/** "Do Training Block first", in place of a button for a part that isn't open yet. */
+function LockedNote({ lock, base }: { lock: V3SetupStep; base: string }) {
+  return (
+    <Link href={`${base}${V3_SETUP_HREF[lock.key]}`} className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink-3 hover:text-ink">
+      <Lock className="size-3.5" aria-hidden />
+      Do {lock.label} first
+    </Link>
+  );
+}
 
-/** Shown until every part is set up, in the same order as the dashboard. */
-function GettingStarted({ plan, base, includeSteps }: { plan: V3Plan; base: string; includeSteps: boolean }) {
-  const steps = v3SetupSteps({
-    profile: plan.profile,
-    blockCount: plan.blocks.length,
-    stepCount: Object.values(plan.goals).reduce((n, g) => n + (g?.steps.length ?? 0), 0),
-    includeSteps,
-  });
+/** Shown until every part is set up, in the same order as the dashboard. Each part opens once the one before it is done. */
+function GettingStarted({ steps, base }: { steps: V3SetupStep[]; base: string }) {
   const next = v3NextSetupStep(steps);
   if (!next) return null;
   return (
     <Card className="border-practice-line p-5">
       <h2 className="font-semibold">Set up the plan in this order</h2>
-      <p className="mt-1 text-sm text-ink-3">Each part below matches a section of this page, from top to bottom.</p>
+      <p className="mt-1 text-sm text-ink-3">Each part opens once the one before it is done. They match the sections of this page, from top to bottom.</p>
       <ol className={cn("mt-4 grid gap-2 sm:grid-cols-2", steps.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
-        {steps.map((step, i) => (
-          <li key={step.key}>
-            <Link
-              href={`${base}${SETUP_HREF[step.key]}`}
-              className={cn(
-                "flex h-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors",
-                step.key === next.key ? "border-accent bg-accent-soft hover:bg-accent-soft/70" : "border-line bg-surface-2/50 hover:border-line-strong",
-              )}
-            >
+        {steps.map((step, i) => {
+          const locked = v3SetupLock(steps, step.key) !== null;
+          const isNext = step.key === next.key;
+          const inner = (
+            <>
               <span
                 className={cn(
                   "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
@@ -121,17 +119,34 @@ function GettingStarted({ plan, base, includeSteps }: { plan: V3Plan; base: stri
                 )}
                 aria-hidden
               >
-                {step.done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                {step.done ? <Check className="size-3.5" strokeWidth={3} /> : locked ? <Lock className="size-3" /> : i + 1}
               </span>
               <span className="min-w-0">
                 <span className="block font-medium text-ink">{step.label}</span>
-                <span className={cn("block text-xs", step.done ? "text-good" : step.key === next.key ? "text-accent" : "text-ink-3")}>
-                  {step.done ? "Done" : step.key === next.key ? "Do this next" : "To do"}
+                <span className={cn("block text-xs", step.done ? "text-good" : isNext ? "text-accent" : "text-ink-3")}>
+                  {step.done ? "Done" : isNext ? "Do this next" : locked ? "Locked" : "To do"}
                 </span>
               </span>
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          const box = "flex h-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors";
+          return (
+            <li key={step.key}>
+              {locked ? (
+                <div className={cn(box, "border-line bg-surface-2/30 opacity-60")} aria-label={`${step.label} – locked until the step before it is done`}>
+                  {inner}
+                </div>
+              ) : (
+                <Link
+                  href={`${base}${V3_SETUP_HREF[step.key]}`}
+                  className={cn(box, isNext ? "border-accent bg-accent-soft hover:bg-accent-soft/70" : "border-line bg-surface-2/50 hover:border-line-strong")}
+                >
+                  {inner}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </Card>
   );
@@ -205,12 +220,15 @@ function TrainingBlockSection({
   base,
   features,
   canCheckIn,
+  lock,
 }: {
   plan: V3Plan;
   today: string;
   base: string;
   features: ReadonlySet<Feature>;
   canCheckIn: boolean;
+  /** The earlier part to do first, while a first block can't be added yet. */
+  lock: V3SetupStep | null;
 }) {
   const showReports = features.has("reports");
   const block = plan.currentBlock ?? plan.nextBlock;
@@ -225,7 +243,7 @@ function TrainingBlockSection({
   if (!block) {
     return (
       <Section id="training-block" title="Training Block" description={`The block's dates and up to ${V3_MAX_CATEGORIES} focus areas, rated each week.`}>
-        <Empty action={newBlock}>No training block yet. Set the dates and up to {V3_MAX_CATEGORIES} things to work on.</Empty>
+        <Empty action={lock ? <LockedNote lock={lock} base={base} /> : newBlock}>No training block yet. Set the dates and up to {V3_MAX_CATEGORIES} things to work on.</Empty>
         {others.length ? <OtherBlocks blocks={others} base={base} showReports={showReports} /> : null}
       </Section>
     );
@@ -384,7 +402,7 @@ function OtherBlocks({ blocks, base, showReports }: { blocks: V3BlockView[]; bas
   );
 }
 
-function RoadmapSection({ plan, today, base, you }: { plan: V3Plan; today: string; base: string; you: boolean }) {
+function RoadmapSection({ plan, today, base, you, lock }: { plan: V3Plan; today: string; base: string; you: boolean; lock: V3SetupStep | null }) {
   const p = plan.profile;
   const hasAim = Boolean(p?.aimTeam || p?.aimRole);
   const milestones = plan.milestones;
@@ -397,7 +415,7 @@ function RoadmapSection({ plan, today, base, you }: { plan: V3Plan; today: strin
           ? "Where you're aiming to be in about three years: which team, and what role in that team."
           : "Where the player is aiming to be in about three years: which team, and what role in that team."
       }
-      action={<EditLink href={`${base}/roadmap`} />}
+      action={lock ? null : <EditLink href={`${base}/roadmap`} />}
     >
       {hasAim ? (
         <div className="space-y-5">
@@ -443,7 +461,7 @@ function RoadmapSection({ plan, today, base, you }: { plan: V3Plan; today: strin
           </div>
         </div>
       ) : (
-        <Empty action={<ButtonLink href={`${base}/roadmap`} size="sm">Set the roadmap</ButtonLink>}>
+        <Empty action={lock ? <LockedNote lock={lock} base={base} /> : <ButtonLink href={`${base}/roadmap`} size="sm">Set the roadmap</ButtonLink>}>
           {you
             ? "Which team are you aiming for in about three years, and what role in that team?"
             : "Which team is the player aiming for in about three years, and what role in that team?"}
@@ -525,14 +543,26 @@ function GoalSteps({ horizon, goal, today }: { horizon: (typeof V3_GOAL_HORIZONS
   );
 }
 
-function ActionStepsSection({ plan, today, base, inPlan }: { plan: V3Plan; today: string; base: string; inPlan: boolean }) {
+function ActionStepsSection({
+  plan,
+  today,
+  base,
+  inPlan,
+  lock,
+}: {
+  plan: V3Plan;
+  today: string;
+  base: string;
+  inPlan: boolean;
+  lock: V3SetupStep | null;
+}) {
   const hasAny = V3_GOAL_HORIZONS.some((h) => plan.goals[h.key]);
   return (
     <Section
       id="action-steps"
       title="Action Steps"
       description="What has to happen, step by step. Tick each step off when it's done."
-      action={<EditLink href={`${base}/goals`} />}
+      action={lock ? null : <EditLink href={`${base}/goals`} />}
     >
       {inPlan ? null : (
         <p className="mb-3 text-xs text-ink-3">
@@ -546,7 +576,7 @@ function ActionStepsSection({ plan, today, base, inPlan }: { plan: V3Plan; today
           ))}
         </div>
       ) : (
-        <Empty action={<ButtonLink href={`${base}/goals`} size="sm">Add action steps</ButtonLink>}>
+        <Empty action={lock ? <LockedNote lock={lock} base={base} /> : <ButtonLink href={`${base}/goals`} size="sm">Add action steps</ButtonLink>}>
           Set the most pressing goal (and a longer-term one if you like), then break each into steps.
         </Empty>
       )}
@@ -573,13 +603,17 @@ export function PlanView({
   /** False when the player's own plan has no action steps (the free profile). */
   stepsInPlan?: boolean;
 }) {
+  // Each part opens once the one before it is done (anything already filled in stays open).
+  const steps = v3PlanSetupSteps(plan);
   return (
     <div className="space-y-4">
-      <GettingStarted plan={plan} base={base} includeSteps={stepsInPlan} />
+      <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} />
-      <TrainingBlockSection plan={plan} today={today} base={base} features={features} canCheckIn={canCheckIn} />
-      <RoadmapSection plan={plan} today={today} base={base} you={viewerRole === "athlete"} />
-      {features.has("action_steps") ? <ActionStepsSection plan={plan} today={today} base={base} inPlan={stepsInPlan} /> : null}
+      <TrainingBlockSection plan={plan} today={today} base={base} features={features} canCheckIn={canCheckIn} lock={v3SetupLock(steps, "block")} />
+      <RoadmapSection plan={plan} today={today} base={base} you={viewerRole === "athlete"} lock={v3SetupLock(steps, "roadmap")} />
+      {features.has("action_steps") ? (
+        <ActionStepsSection plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} />
+      ) : null}
     </div>
   );
 }
