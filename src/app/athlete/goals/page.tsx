@@ -1,13 +1,8 @@
-import type { Metadata } from "next";
-import { planGate } from "@/components/tiers/not-in-plan";
-import { GoalsEditBody } from "@/components/v3/pages";
+import { redirect } from "next/navigation";
 import { requireAthlete } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: "Action Steps" };
-
+/** For now the consultant sets the goals and action steps; players see them, and tick steps off, on their dashboard. */
 export default async function Page() {
-  const user = await requireAthlete();
-  const blocked = await planGate(user.id, "action_steps");
-  if (blocked) return blocked;
-  return <GoalsEditBody athleteId={user.id} base="/athlete" />;
+  await requireAthlete();
+  redirect("/athlete#pathways");
 }

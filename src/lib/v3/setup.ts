@@ -21,6 +21,9 @@ export interface V3SetupStep {
   done: boolean;
 }
 
+/** For now the consultant fills these in (Pathways: the roadmap and the action steps); players see them. */
+export const V3_CONSULTANT_STEPS: ReadonlySet<V3SetupStepKey> = new Set(["roadmap", "steps"]);
+
 /** Where each part is filled in, after the plan's base path. */
 export const V3_SETUP_HREF: Record<V3SetupStepKey, string> = { identity: "/profile", block: "/blocks/new", roadmap: "/roadmap", steps: "/goals" };
 

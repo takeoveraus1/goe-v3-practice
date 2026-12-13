@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { login } from "./helpers";
+
+/** Runs `run` as the demo consultant, in a browser of their own. */
+async function asCoach(browser: Browser, run: (page: Page) => Promise<void>) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await login(page, "coach@goe.test");
+  await run(page);
+  await context.close();
+}
+
+/** YYYY-MM-DD, some days from now. */
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** GOE Platform – Version 3 Practice. */
 
@@ -31,9 +43,17 @@ test("the app is clearly labelled and the dashboard is stacked in the agreed ord
   await expect(page.getByRole("columnheader", { name: "Week 1" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Ball security under pressure, week 2: Trending up" })).toBeVisible();
   // Where Jordan is aiming to be in ~3 years.
-  await expect(page.getByText("Starting point guard")).toBeVisible();
+  await expect(page.getByText("Starting point guard").first()).toBeVisible();
   await expect(page.getByText("A US college program (NCAA Division 1)").first()).toBeVisible();
   await expect(page.getByText("Earn a starting spot in the NBL1 East rotation by round 1").first()).toBeVisible();
+  // The road there, as a flowchart, with the stage the most pressing goal is about highlighted.
+  const road = page.getByRole("list", { name: "Roadmap, in order" });
+  await expect(road.getByText("State U20 trials")).toBeVisible();
+  await expect(road.locator('[aria-current="step"]')).toContainText("NBL1 East – round 1");
+  await expect(road.locator('[aria-current="step"]')).toContainText("Most pressing");
+  await expect(page.getByText("On the road to NBL1 East – round 1", { exact: false })).toBeVisible();
+  // Players see Pathways; their consultant fills it in.
+  await expect(page.locator("#pathways").getByRole("link", { name: "Edit" })).toHaveCount(0);
 });
 
 test("a new athlete signs up and joins their coach with the invite code", async ({ page }) => {
@@ -120,7 +140,7 @@ test("athlete's weekly check-in rates every focus area and has a journal", async
   await expect(page.getByRole("img", { name: "Catch & shoot rhythm, week 3: Trending up" })).toBeVisible();
 });
 
-test("athlete ticks off an action step on the dashboard, and editing the steps keeps the tick", async ({ page }) => {
+test("athlete ticks off an action step on the dashboard, and the consultant editing the steps keeps the tick", async ({ page, browser }) => {
   await v3Login(page, "jordan@goe.test");
   const step = page.getByRole("checkbox", { name: /Step 3: Weekly film with my consultant/ });
   await expect(step).toHaveAttribute("aria-checked", "false");
@@ -132,11 +152,19 @@ test("athlete ticks off an action step on the dashboard, and editing the steps k
   await page.getByText("Show done (3)").click();
   await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with my consultant/ })).toHaveAttribute("aria-checked", "true");
 
+  // The goals and steps are the consultant's to change.
   await page.goto("/athlete/goals");
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await expect(page.getByLabel("Step 3 due date").first()).not.toHaveValue("");
-  await page.getByRole("button", { name: "Save goals" }).click();
-  await expect(page.getByText("Action Steps saved.")).toBeVisible();
+  await expect(page).toHaveURL(/\/athlete#pathways$/);
+  await asCoach(browser, async (coach) => {
+    await coach.getByRole("link", { name: /^Jordan Ellis/ }).first().click();
+    await coach.locator("#pathways").getByRole("link", { name: "Edit" }).last().click();
+    await expect(coach).toHaveURL(/\/coach\/athletes\/[^/]+\/goals$/);
+    await expect(coach.getByRole("checkbox")).toHaveCount(0);
+    await expect(coach.getByLabel("Step 3 due date").first()).not.toHaveValue("");
+    await coach.getByRole("button", { name: "Save goals" }).click();
+    await expect(coach.getByText("Action Steps saved.")).toBeVisible();
+  });
+  await page.reload();
   await page.getByText("Show done (3)").click();
   await expect(page.getByRole("checkbox", { name: /Step 3: Weekly film with my consultant/ })).toHaveAttribute("aria-checked", "true");
 });
@@ -166,19 +194,21 @@ test("blocks run Monday to Sunday, in whole weeks, and can't overlap", async ({ 
   await expect(page).toHaveURL(/\/athlete\/blocks\/new/);
 });
 
-test("a new athlete sets up their whole plan from scratch", async ({ page }) => {
+test("a new athlete sets up their whole plan from scratch, and their consultant maps out Pathways", async ({ page, browser }) => {
   await v3Login(page, "tom@goe.test");
   await expect(page.getByText("Set up the plan in this order")).toBeVisible();
   await expect(page.getByRole("link", { name: /Identity\s*Do this next/ })).toBeVisible();
   // Tom is on the free profile: three parts to set up, and no Action Steps.
   await expect(page.getByRole("heading", { name: "Most pressing goal and action steps" })).toHaveCount(0);
-  // Each part opens once the one before it is done.
-  await expect(page.getByLabel(/locked until the step before it is done/)).toHaveCount(2);
+  // Each part opens once the one before it is done. Pathways is filled in by their consultant.
+  await expect(page.getByLabel(/locked until the step before it is done/)).toHaveCount(1);
   await expect(page.getByRole("link", { name: /^Player Development/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New block" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Do Identity first" })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Do Identity first" })).toHaveCount(1);
+  await expect(page.getByText(/Pathways\s*Your consultant does this/)).toBeVisible();
+  await expect(page.getByText("Your consultant maps this out with you", { exact: false })).toBeVisible();
   await page.goto("/athlete/roadmap");
-  await expect(page.getByRole("heading", { name: "Do Identity first" })).toBeVisible();
+  await expect(page).toHaveURL(/\/athlete#pathways$/);
   await expect(page.getByLabel("Team", { exact: true })).toHaveCount(0);
   await page.goto("/athlete/blocks/new");
   await expect(page.getByRole("heading", { name: "Do Identity first" })).toBeVisible();
@@ -217,29 +247,40 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   await expect(page.getByRole("link", { name: "Open the week planner" })).toHaveCount(0);
   await expect(page.getByText("Planning sessions week by week, and leaving feedback on each one, is part of the Self-directed and GOE Directed plans.")).toBeVisible();
 
-  // 3. Pathways: team, role and year, plus a milestone.
-  await expect(page.getByRole("link", { name: /Pathways\s*Do this next/ })).toBeVisible();
-  await page.goto("/athlete/roadmap");
-  // It's a 3-year roadmap: the years start three years from now.
-  const thisYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric" }).format(new Date()));
-  await expect(page.getByLabel("By")).toHaveValue(String(thisYear + 3));
-  await expect(page.getByLabel("By").locator("option").first()).toHaveText(String(thisYear + 3));
-  await page.getByLabel("Team", { exact: true }).fill("Sydney Kings");
-  await page.getByLabel("Role in that team").fill("Starting centre");
-  await page.getByLabel("Milestone 1 date").fill("2027-03-01");
-  await page.getByLabel("Milestone 1", { exact: true }).fill("U16 state trials");
-  await page.getByRole("button", { name: "Save roadmap" }).click();
-  await expect(page.getByText("Pathways saved.")).toBeVisible();
-  await expect(page.getByText("Sydney Kings")).toBeVisible();
-  await expect(page.getByText("Starting centre")).toBeVisible();
-  await expect(page.getByText("U16 state trials")).toBeVisible();
+  // 3. Pathways: their consultant sets the team, role and year, and the stages of the road there.
+  await asCoach(browser, async (coach) => {
+    await coach.getByRole("link", { name: /^Tom Okafor/ }).first().click();
+    await coach.locator("#pathways").getByRole("link", { name: "Set the roadmap" }).click();
+    // It's a 3-year roadmap: the years start three years from now.
+    const thisYear = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric" }).format(new Date()));
+    await expect(coach.getByLabel("By")).toHaveValue(String(thisYear + 3));
+    await expect(coach.getByLabel("By").locator("option").first()).toHaveText(String(thisYear + 3));
+    await coach.getByLabel("Team", { exact: true }).fill("Sydney Kings");
+    await coach.getByLabel("Role in that team").fill("Starting centre");
+    await coach.getByLabel("Stage 1 date").fill(inDays(60));
+    await coach.getByLabel("Stage 1", { exact: true }).fill("Preparing for the U16 state trials");
+    await coach.getByRole("button", { name: "Add a stage" }).click();
+    await coach.getByLabel("Stage 2 date").fill(inDays(120));
+    await coach.getByLabel("Stage 2", { exact: true }).fill("U16 state trials");
+    await coach.getByLabel("The most pressing goal is about this stage").last().check();
+    await coach.getByRole("button", { name: "Save roadmap" }).click();
+    await expect(coach.getByText("Pathways saved.")).toBeVisible();
+  });
+  await page.reload();
+  await expect(page.getByText("Sydney Kings").first()).toBeVisible();
+  await expect(page.getByText("Starting centre").first()).toBeVisible();
+  const road = page.getByRole("list", { name: "Roadmap, in order" });
+  // In order: now, each stage by date, then where Tom is aiming to be in about three years.
+  await expect(road.getByRole("listitem")).toHaveText([/^Now/, /Preparing for the U16 state trials/, /U16 state trials/, /In about 3 years/]);
+  await expect(road.locator('[aria-current="step"]')).toHaveText(/Most pressing\s*U16 state trials/);
 
   // Everything on the free profile is set up, so the getting-started guide is gone.
   await expect(page.getByText("Set up the plan in this order")).toHaveCount(0);
 
-  // Action Steps aren't part of the free profile.
+  // Action Steps aren't part of the free profile, and goals are the consultant's to set.
   await page.goto("/athlete/goals");
-  await expect(page.getByRole("heading", { name: "Action Steps isn't part of your plan" })).toBeVisible();
+  await expect(page).toHaveURL(/\/athlete#pathways$/);
+  await expect(page.getByRole("heading", { name: "Most pressing goal and action steps" })).toHaveCount(0);
 });
 
 test("coach sees review points and leaves feedback on a check-in", async ({ page }) => {

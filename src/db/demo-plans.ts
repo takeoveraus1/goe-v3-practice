@@ -56,6 +56,31 @@ export async function topUpDemoRoadmaps(today: string): Promise<number> {
   return updated;
 }
 
+/** The roadmap stage each demo player's most pressing goal is about. */
+const DEMO_PRESSING_STAGE: Record<string, string> = {
+  "jordan@goe.test": "NBL1 East – round 1",
+  "mia@goe.test": "U18 Championship – game 1",
+};
+
+/**
+ * Marks the most pressing stage on demo players' roadmaps (demo data loaded
+ * before stages could be marked). Only when none is marked yet, and only the
+ * demo accounts. Returns how many were updated.
+ */
+export async function topUpDemoPressingStages(): Promise<number> {
+  let updated = 0;
+  for (const [email, title] of Object.entries(DEMO_PRESSING_STAGE)) {
+    const user = await db.query.users.findFirst({ columns: { id: true }, where: eq(users.email, email) });
+    if (!user) continue;
+    const stages = await db.query.v3Milestones.findMany({ where: eq(v3Milestones.athleteId, user.id) });
+    const stage = stages.find((m) => m.title === title);
+    if (!stage || stages.some((m) => m.pressing)) continue;
+    await db.update(v3Milestones).set({ pressing: true }).where(eq(v3Milestones.id, stage.id));
+    updated++;
+  }
+  return updated;
+}
+
 /** Deletes every plan row. */
 export async function wipePlans() {
   await db.delete(v3Notifications);
@@ -288,7 +313,7 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
     ]);
     await db.insert(v3Milestones).values([
       { athleteId: jordan, date: inDays(86), title: "State U20 trials", detail: "Two-day selection camp" },
-      { athleteId: jordan, date: inDays(130), title: "NBL1 East – round 1", detail: null },
+      { athleteId: jordan, date: inDays(130), title: "NBL1 East – round 1", detail: "Aiming to start in the rotation", pressing: true },
       { athleteId: jordan, date: inDays(200), title: "College showcase camp", detail: "Coaches from 30+ programs" },
       { athleteId: jordan, date: inDays(300), title: "Decide on 2027 offers", detail: null },
     ]);
@@ -389,7 +414,7 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
       ["Make the state team for nationals", null, inDays(120)],
     ]);
     await db.insert(v3Milestones).values([
-      { athleteId: mia, date: inDays(45), title: "U18 Championship – game 1", detail: null },
+      { athleteId: mia, date: inDays(45), title: "U18 Championship – game 1", detail: null, pressing: true },
       { athleteId: mia, date: inDays(120), title: "State team selection", detail: null },
       { athleteId: mia, date: inDays(240), title: "U18 Nationals", detail: null },
     ]);

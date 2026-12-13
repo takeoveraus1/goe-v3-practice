@@ -50,6 +50,8 @@ import { featureBlocked } from "@/lib/tiers";
 import { v3SetupBlocked } from "@/lib/v3/setup-lock";
 
 const NOT_ALLOWED: FormState = { error: "You can't edit this athlete's plan." };
+/** For now Pathways (the roadmap and the goals) are filled in by the consultant only; players see them and tick steps off. */
+const CONSULTANT_ONLY: FormState = { error: "Your consultant fills in the roadmap and goals with you." };
 
 function revalidateV3() {
   revalidatePath("/", "layout");
@@ -278,6 +280,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
   const athleteId = str(formData, "athleteId");
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
+  if (user.role !== "coach") return CONSULTANT_ONLY;
   const blocked = (await featureBlocked(user, athleteId, "action_steps")) ?? (await v3SetupBlocked(athleteId, "steps"));
   if (blocked) return { error: blocked };
 
@@ -363,10 +366,13 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
   const athleteId = str(formData, "athleteId");
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
+  if (user.role !== "coach") return CONSULTANT_ONLY;
   const locked = await v3SetupBlocked(athleteId, "roadmap");
   if (locked) return { error: locked };
 
   const rows = indexedRows(formData, "milestone", ["date", "title", "detail"] as const);
+  // The stage the most pressing goal is about (its row number), if one is picked.
+  const pressingRow = str(formData, "pressingMilestone");
   const fieldErrors: Record<string, string> = {};
 
   // Where they're aiming to be in ~3 years: which team, what role, by when.
@@ -382,11 +388,11 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
     fieldErrors.aimYear = `Pick a year between ${minYear} and ${maxYear}.`;
   }
 
-  if (rows.length > V3_MAX_MILESTONES) fieldErrors.milestones = `Up to ${V3_MAX_MILESTONES} milestones.`;
+  if (rows.length > V3_MAX_MILESTONES) fieldErrors.milestones = `Up to ${V3_MAX_MILESTONES} stages.`;
   for (const row of rows) {
     const key = `milestone.${row.index}`;
     if (!isIsoDate(row.values.date)) fieldErrors[`${key}.date`] = "Choose a date.";
-    if (!row.values.title) fieldErrors[`${key}.title`] = "Name the milestone, or clear the row.";
+    if (!row.values.title) fieldErrors[`${key}.title`] = "Name the stage, or clear the row.";
     else if (row.values.title.length > 100) fieldErrors[`${key}.title`] = "Keep it under 100 characters.";
     if (row.values.detail.length > 300) fieldErrors[`${key}.detail`] = "Keep it under 300 characters.";
   }
@@ -398,7 +404,7 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
     await tx.delete(v3Milestones).where(eq(v3Milestones.athleteId, athleteId));
     if (rows.length) {
       await tx.insert(v3Milestones).values(
-        rows.map((r) => ({ athleteId, date: r.values.date, title: r.values.title, detail: r.values.detail || null })),
+        rows.map((r) => ({ athleteId, date: r.values.date, title: r.values.title, detail: r.values.detail || null, pressing: pressingRow === String(r.index) })),
       );
     }
   });

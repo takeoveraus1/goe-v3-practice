@@ -50,7 +50,6 @@ test("a free-profile player only gets the profile, not the paid features", async
     ["/athlete/check-ins", "Weekly check-ins and journal isn't part of your plan"],
     ["/athlete/check-ins/new", "Weekly check-ins and journal isn't part of your plan"],
     ["/athlete/reminders", "Session reminders isn't part of your plan"],
-    ["/athlete/goals", "Action Steps isn't part of your plan"],
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading }), path).toBeVisible();

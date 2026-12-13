@@ -211,7 +211,7 @@ export const v3GoalSteps = sqliteTable(
   (t) => [index("v3_goal_steps_goal_idx").on(t.goalId, t.position)],
 );
 
-/** The anticipated roadmap: dated milestones (trials, season start, camps…). */
+/** The roadmap: the stages over the next 6–12 months, in date order (trials, tournaments, teams to try out for…). */
 export const v3Milestones = sqliteTable(
   "v3_milestones",
   {
@@ -223,6 +223,8 @@ export const v3Milestones = sqliteTable(
     date: text("date").notNull(),
     title: text("title").notNull(),
     detail: text("detail"),
+    /** The stage the most pressing goal is about – highlighted on the roadmap, with the action steps under it. */
+    pressing: integer("pressing", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("v3_milestones_athlete_idx").on(t.athleteId, t.date)],

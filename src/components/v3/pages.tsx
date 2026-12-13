@@ -230,13 +230,13 @@ export async function RoadmapEditBody({ athleteId, base }: BodyProps) {
   if (locked) return locked;
   return (
     <>
-      <EditHeader base={base} title="Pathways" description="Where you're aiming to be in about three years – which team, and what role in that team – and the milestones on the way." />
+      <EditHeader base={base} title="Pathways" description="Where the player is aiming to be in about three years – which team, and what role in that team – and the stages of the next 6–12 months that get them there." />
       <V3RoadmapForm
         athleteId={athleteId}
         cancelHref={base}
         thisYear={Number(today.slice(0, 4))}
         aim={{ team: plan.profile?.aimTeam ?? null, role: plan.profile?.aimRole ?? null, year: plan.profile?.aimYear ?? null }}
-        defaults={plan.milestones.map((m) => ({ date: m.date, title: m.title, detail: m.detail }))}
+        defaults={plan.milestones.map((m) => ({ date: m.date, title: m.title, detail: m.detail, pressing: m.pressing }))}
       />
     </>
   );

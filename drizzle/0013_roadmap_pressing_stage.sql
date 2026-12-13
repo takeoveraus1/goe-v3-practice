@@ -1,0 +1,1 @@
+ALTER TABLE `v3_milestones` ADD `pressing` integer DEFAULT false NOT NULL;

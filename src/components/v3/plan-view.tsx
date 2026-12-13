@@ -1,4 +1,4 @@
-import { CalendarDays, Check, CircleDashed, FileText, Flag, Lock, Pencil, Plus } from "lucide-react";
+import { CalendarDays, Check, CircleDashed, FileText, Lock, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -9,12 +9,13 @@ import type { Role } from "@/db/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, relativeDay, startOfWeek } from "@/lib/dates";
 import type { V3BlockView, V3GoalView, V3Plan } from "@/lib/v3/data";
-import { V3_SETUP_HREF, v3NextSetupStep, v3PlanSetupSteps, v3SetupLock, type V3SetupStep } from "@/lib/v3/setup";
+import { V3_CONSULTANT_STEPS, V3_SETUP_HREF, v3NextSetupStep, v3PlanSetupSteps, v3SetupLock, type V3SetupStep } from "@/lib/v3/setup";
 import { StepToggle } from "./step-toggle";
 import { TrendLegend, TrendMark } from "./trend";
 import type { Feature } from "@/config/tiers";
 import { SECTION_TITLE } from "@/config/dashboard";
 import { PlayerProfileCard, type PlayerProfileData } from "./player-profile";
+import { RoadmapFlow } from "@/components/pathways/roadmap-flow";
 import { WeekTables, type WeekRow } from "@/components/development/week-tables";
 import { SESSION_TYPE_META } from "@/config/schedule";
 import { blockWeeks } from "@/lib/development/weeks";
@@ -134,17 +135,22 @@ function LockedNote({ lock, base }: { lock: V3SetupStep; base: string }) {
 }
 
 /** Shown until every part is set up, in the same order as the dashboard. Each part opens once the one before it is done. */
-function GettingStarted({ steps, base }: { steps: V3SetupStep[]; base: string }) {
+function GettingStarted({ steps, base, you }: { steps: V3SetupStep[]; base: string; you: boolean }) {
   const next = v3NextSetupStep(steps);
   if (!next) return null;
   return (
     <Card className="border-practice-line p-5">
       <h2 className="font-semibold">Set up the plan in this order</h2>
-      <p className="mt-1 text-sm text-ink-3">Each part opens once the one before it is done. They match the sections of this page, from top to bottom.</p>
+      <p className="mt-1 text-sm text-ink-3">
+        Each part opens once the one before it is done. They match the sections of this page, from top to bottom.
+        {you ? " Your consultant fills in Pathways with you." : ""}
+      </p>
       <ol className={cn("mt-4 grid gap-2 sm:grid-cols-2", steps.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
         {steps.map((step, i) => {
           const locked = v3SetupLock(steps, step.key) !== null;
-          const isNext = step.key === next.key;
+          // Pathways is the consultant's to fill in, so it's not a link for the player.
+          const theirs = you && V3_CONSULTANT_STEPS.has(step.key) && !step.done;
+          const isNext = step.key === next.key && !theirs;
           const inner = (
             <>
               <span
@@ -159,7 +165,7 @@ function GettingStarted({ steps, base }: { steps: V3SetupStep[]; base: string })
               <span className="min-w-0">
                 <span className="block font-medium text-ink">{step.label}</span>
                 <span className={cn("block text-xs", step.done ? "text-good" : isNext ? "text-accent" : "text-ink-3")}>
-                  {step.done ? "Done" : isNext ? "Do this next" : locked ? "Locked" : "To do"}
+                  {step.done ? "Done" : theirs ? "Your consultant does this" : isNext ? "Do this next" : locked ? "Locked" : "To do"}
                 </span>
               </span>
             </>
@@ -167,7 +173,9 @@ function GettingStarted({ steps, base }: { steps: V3SetupStep[]; base: string })
           const box = "flex h-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors";
           return (
             <li key={step.key}>
-              {locked ? (
+              {theirs ? (
+                <div className={cn(box, "border-line bg-surface-2/30")}>{inner}</div>
+              ) : locked ? (
                 <div className={cn(box, "border-line bg-surface-2/30 opacity-60")} aria-label={`${step.label} – locked until the step before it is done`}>
                   {inner}
                 </div>
@@ -473,56 +481,44 @@ function PathwaysSection({
           ? "Where you're aiming to be in about three years – which team, and what role in that team – and the road to get there."
           : "Where the player is aiming to be in about three years – which team, and what role in that team – and the road to get there."
       }
-      action={lock ? null : <EditLink href={`${base}/roadmap`} />}
+      action={you || lock ? null : <EditLink href={`${base}/roadmap`} />}
     >
-      {hasAim ? (
+      {hasAim || milestones.length ? (
         <div className="space-y-5">
-          <div className="rounded-xl border border-accent/30 bg-accent-soft/40 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-accent">In about 3 years{p?.aimYear ? ` · by ${p.aimYear}` : ""}</p>
-            <dl className="mt-2 grid gap-3 sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-ink-3">Team</dt>
-                <dd className="text-lg font-semibold leading-snug">{p?.aimTeam || <span className="text-sm font-normal text-ink-3">Not set</span>}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-ink-3">Role in that team</dt>
-                <dd className="text-lg font-semibold leading-snug">{p?.aimRole || <span className="text-sm font-normal text-ink-3">Not set</span>}</dd>
-              </div>
-            </dl>
-          </div>
+          {hasAim ? (
+            <div className="rounded-xl border border-accent/30 bg-accent-soft/40 p-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-accent">In about 3 years{p?.aimYear ? ` · by ${p.aimYear}` : ""}</p>
+              <dl className="mt-2 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-ink-3">Team</dt>
+                  <dd className="text-lg font-semibold leading-snug">{p?.aimTeam || <span className="text-sm font-normal text-ink-3">Not set</span>}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ink-3">Role in that team</dt>
+                  <dd className="text-lg font-semibold leading-snug">{p?.aimRole || <span className="text-sm font-normal text-ink-3">Not set</span>}</dd>
+                </div>
+              </dl>
+            </div>
+          ) : null}
           <div>
-            <p className="text-xs font-medium text-ink-3">Milestones on the way</p>
+            <h3 className="font-semibold">The road there</h3>
+            <p className="mb-3 mt-0.5 text-sm text-ink-3">The next 6–12 months, one stage after another.</p>
             {milestones.length ? (
-              <ol className="mt-2 space-y-2">
-                {milestones.map((m) => {
-                  const past = m.date < today;
-                  return (
-                    <li key={m.id} className={cn("flex gap-3", past && "opacity-55")}>
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-ink-2">
-                        {past ? <Check className="size-3.5" aria-hidden /> : <Flag className="size-3.5" aria-hidden />}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">{m.title}</p>
-                        <p className="text-xs text-ink-3 tabular">
-                          {dayWithYear(m.date)}
-                          {past ? "" : ` · ${relativeDay(m.date, today)}`}
-                          {m.detail ? ` · ${m.detail}` : ""}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              <RoadmapFlow stages={milestones} today={today} aim={hasAim ? { team: p?.aimTeam ?? null, role: p?.aimRole ?? null, year: p?.aimYear ?? null } : null} />
             ) : (
-              <p className="mt-1 text-sm text-ink-3">None yet – trials, the season start, camps, showcases.</p>
+              <p className="text-sm text-ink-3">
+                {you ? "Your consultant will add the stages – trials, tournaments, teams to try out for." : "No stages yet – trials, tournaments, teams to try out for."}
+              </p>
             )}
           </div>
         </div>
+      ) : you ? (
+        <p className="rounded-xl border border-dashed border-line-strong p-4 text-sm text-ink-3">
+          Your consultant maps this out with you: where you&apos;re aiming to be in about three years, and the road there over the next 6–12 months.
+        </p>
       ) : (
         <Empty action={lock ? <LockedNote lock={lock} base={base} /> : <ButtonLink href={`${base}/roadmap`} size="sm">Set the roadmap</ButtonLink>}>
-          {you
-            ? "Which team are you aiming for in about three years, and what role in that team?"
-            : "Which team is the player aiming for in about three years, and what role in that team?"}
+          Which team is the player aiming for in about three years, and what role in that team? Then the stages to get there over the next 6–12 months.
         </Empty>
       )}
       {steps}
@@ -603,29 +599,41 @@ function GoalSteps({ horizon, goal, today }: { horizon: (typeof V3_GOAL_HORIZONS
 }
 
 /** Under the roadmap: the most pressing goal, and the action steps to get there. */
+/** Under the roadmap, highlighted: the most pressing goal, and the action steps to get there. */
 function PressingGoal({
   plan,
   today,
   base,
   inPlan,
   lock,
+  canEdit,
 }: {
   plan: V3Plan;
   today: string;
   base: string;
   inPlan: boolean;
   lock: V3SetupStep | null;
+  /** The consultant sets the goal and its steps; the player ticks steps off. */
+  canEdit: boolean;
 }) {
   const pressing = V3_GOAL_HORIZONS[0];
   const goal = plan.goals[pressing.key];
+  const stage = plan.milestones.find((m) => m.pressing);
   return (
-    <div className="mt-5 border-t border-line pt-5">
+    <div className="mt-5 rounded-2xl border border-accent/50 bg-accent-soft/25 p-4 sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-4">
         <div>
           <h3 className="font-semibold">Most pressing goal and action steps</h3>
-          <p className="mt-0.5 text-sm text-ink-3">What has to happen, step by step. Tick each step off when it&apos;s done.</p>
+          <p className="mt-0.5 text-sm text-ink-3">
+            {stage ? (
+              <>
+                On the road to <span className="font-medium text-ink-2">{stage.title}</span> ({dayWithYear(stage.date)}).{" "}
+              </>
+            ) : null}
+            What has to happen, step by step. Tick each step off when it&apos;s done.
+          </p>
         </div>
-        {lock || !goal ? null : <EditLink href={`${base}/goals`} />}
+        {canEdit && !lock && goal ? <EditLink href={`${base}/goals`} /> : null}
       </div>
       {inPlan ? null : (
         <p className="mb-3 text-xs text-ink-3">
@@ -634,10 +642,12 @@ function PressingGoal({
       )}
       {goal ? (
         <GoalSteps horizon={pressing} goal={goal} today={today} />
-      ) : (
+      ) : canEdit ? (
         <Empty action={lock ? <LockedNote lock={lock} base={base} /> : <ButtonLink href={`${base}/goals`} size="sm">Add action steps</ButtonLink>}>
           Set the most pressing goal, then break it into steps.
         </Empty>
+      ) : (
+        <p className="text-sm text-ink-3">Your consultant will set your most pressing goal with you, and the steps to get there.</p>
       )}
     </div>
   );
@@ -669,7 +679,7 @@ export function PlanView({
   const steps = v3PlanSetupSteps(plan);
   return (
     <div className="space-y-4">
-      <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} />
+      <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} you={viewerRole === "athlete"} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} today={today} profile={profile} />
       <TrainingBlockSection plan={plan} today={today} base={base} features={features} lock={v3SetupLock(steps, "block")} week={week} />
       <PathwaysSection
@@ -680,7 +690,7 @@ export function PlanView({
         lock={v3SetupLock(steps, "roadmap")}
         steps={
           features.has("action_steps") ? (
-            <PressingGoal plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} />
+            <PressingGoal plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} canEdit={viewerRole === "coach"} />
           ) : null
         }
       />

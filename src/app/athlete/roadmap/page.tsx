@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-import { RoadmapEditBody } from "@/components/v3/pages";
+import { redirect } from "next/navigation";
 import { requireAthlete } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: "Pathways" };
-
+/** For now the consultant fills in Pathways; players see it on their dashboard. */
 export default async function Page() {
-  const user = await requireAthlete();
-  return <RoadmapEditBody athleteId={user.id} base="/athlete" />;
+  await requireAthlete();
+  redirect("/athlete#pathways");
 }
