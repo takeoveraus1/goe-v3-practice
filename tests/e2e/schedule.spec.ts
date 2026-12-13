@@ -19,9 +19,35 @@ function mondayOf(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+test("the dashboard has a table for each week of the block, and a session opens for feedback @mobile", async ({ page }) => {
+  await login(page, "jordan@goe.test");
+  const dev = page.locator("#development");
+  await expect(dev.getByRole("heading", { name: "Week by week" })).toBeVisible();
+  // Jordan's block runs four weeks, Monday to Sunday. Only this week starts open.
+  const weeks = dev.locator("details");
+  await expect(weeks).toHaveCount(4);
+  const open = dev.locator("details[open]");
+  await expect(open).toHaveCount(1);
+  await expect(open.getByText("This week", { exact: true })).toBeVisible();
+  await expect(open.locator("summary").getByText(/^Week beginning \w{3}, \d{1,2} \w{3} – Week ending \w{3}, \d{1,2} \w{3}$/)).toBeVisible();
+  // Everything planned this week, with what each session works on.
+  const rows = open.locator("tbody tr");
+  await expect(rows).toHaveCount(6);
+  await expect(open.getByText("Catch & shoot rhythm").first()).toBeVisible();
+  // Another week opens with a tap.
+  await weeks.first().locator("summary").click();
+  await expect(weeks.first()).toHaveAttribute("open", "");
+  // Tapping a session opens it, to leave feedback.
+  const name = (await rows.first().getByRole("link").first().textContent())!;
+  await rows.first().getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/athlete\/week\/[^/]+$/);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Save|Update) log$/ })).toBeVisible();
+});
+
 test("a player adds a session, logs hours and a journal, then edits and deletes it @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
-  await page.getByRole("link", { name: "This week's sessions" }).click();
+  await page.locator("details[open]").getByRole("link", { name: "Open the week planner" }).click();
   await expect(page).toHaveURL(/\/athlete\/week$/);
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   // Monday to Sunday, with the hours table for the current block.
@@ -148,7 +174,7 @@ test("the reminder job needs its secret, and never emails demo accounts", async 
 test("a coach sees a player's schedule and logs, read-only", async ({ page }) => {
   await login(page, "coach@goe.test");
   await page.getByRole("link", { name: /^Mia Chen/ }).first().click();
-  await page.getByRole("link", { name: "This week's sessions" }).click();
+  await page.locator("details[open]").getByRole("link", { name: "Open the week planner" }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/]+\/week$/);
   await expect(page.getByRole("link", { name: "Add session" })).toHaveCount(0);
 

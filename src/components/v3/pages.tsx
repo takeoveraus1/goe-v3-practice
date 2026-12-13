@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Role } from "@/db/schema";
 import { addDays, formatDate } from "@/lib/dates";
-import { today as getToday } from "@/lib/today";
+import { today as getToday, viewerNow } from "@/lib/today";
 import { v3StartedWeeks, v3WeekRange } from "@/lib/v3/blocks";
 import { getV3Plan, type V3Plan } from "@/lib/v3/data";
 import { V3_SETUP_HREF, v3PlanSetupSteps, v3SetupLock, type V3SetupStepKey } from "@/lib/v3/setup";
@@ -25,6 +25,7 @@ import { SECTION_TITLE } from "@/config/dashboard";
 import { db } from "@/db";
 import { showsContactRegister } from "@/lib/contacts-data";
 import { getPhotoUrl } from "@/lib/photo-data";
+import { getSessionsBetween } from "@/lib/schedule/data";
 import { getPlayerDetails } from "@/lib/player-details-data";
 import { SavedNotice } from "./saved-notice";
 import { getAthleteTier, viewerFeatures } from "@/lib/tiers";
@@ -76,14 +77,18 @@ export async function PlanBody({
   header,
   footer,
 }: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
-  const [loaded, features, managed, tier, details, photo] = await Promise.all([
+  const [loaded, features, managed, tier, details, photo, now] = await Promise.all([
     loadPlan(athleteId),
     viewerFeatures({ role: viewerRole }, athleteId),
     isManagedPlayer(athleteId),
     getAthleteTier(athleteId),
     getPlayerDetails(athleteId),
     getPhotoUrl(athleteId),
+    viewerNow(),
   ]);
+  // The weekly tables in Player Development: the sessions in the block on show.
+  const block = loaded.plan.currentBlock ?? loaded.plan.nextBlock;
+  const sessions = block && features.has("schedule") ? await getSessionsBetween(athleteId, block.startDate, block.endDate) : [];
   // The free profile has no action steps. Its consultant can still see them, with a note.
   const stepsInPlan = managed || hasFeature(tier, "action_steps");
   return (
@@ -99,6 +104,8 @@ export async function PlanBody({
         stepsInPlan={stepsInPlan}
         // A player's details are theirs; a consultant changes them only for players they manage.
         profile={{ name: loaded.plan.athlete.name, details, photo, editHref: viewerRole === "athlete" || managed ? `${base}/about` : null }}
+        // Players leave feedback on their own sessions; a consultant does it for players they manage.
+        week={{ sessions, now, canLog: viewerRole === "athlete" || managed }}
       />
       <ContactRegisterSection athleteId={athleteId} base={base} viewerRole={viewerRole} managed={managed} included={hasFeature(tier, "contacts")} />
       {footer}

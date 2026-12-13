@@ -210,6 +210,12 @@ test("a new athlete sets up their whole plan from scratch", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Off-season strength" })).toBeVisible();
   await expect(page.getByText("Next review:", { exact: false })).toContainText("Mid-block review");
   for (const name of names) await expect(page.getByRole("rowheader", { name })).toBeVisible();
+  // On the free profile each week lists the focus areas only – no sessions to plan or log.
+  const thisWeek = page.locator("#development details[open]");
+  await expect(thisWeek.getByText("Vertical jump", { exact: true })).toBeVisible();
+  await expect(thisWeek.locator("table")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open the week planner" })).toHaveCount(0);
+  await expect(page.getByText("Planning sessions week by week, and leaving feedback on each one, is part of the Self-directed and GOE Directed plans.")).toBeVisible();
 
   // 3. Pathways: team, role and year, plus a milestone.
   await expect(page.getByRole("link", { name: /Pathways\s*Do this next/ })).toBeVisible();

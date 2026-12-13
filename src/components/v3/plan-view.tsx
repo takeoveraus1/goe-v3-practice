@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { V3_GOAL_HORIZONS, V3_MAX_CATEGORIES, v3ArchetypeName, v3ContextName, v3TrendName } from "@/config/v3";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/cn";
-import { formatDate, relativeDay } from "@/lib/dates";
+import { formatDate, relativeDay, startOfWeek } from "@/lib/dates";
 import type { V3BlockView, V3GoalView, V3Plan } from "@/lib/v3/data";
 import { V3_SETUP_HREF, v3NextSetupStep, v3PlanSetupSteps, v3SetupLock, type V3SetupStep } from "@/lib/v3/setup";
 import { StepToggle } from "./step-toggle";
@@ -15,6 +15,36 @@ import { TrendLegend, TrendMark } from "./trend";
 import type { Feature } from "@/config/tiers";
 import { SECTION_TITLE } from "@/config/dashboard";
 import { PlayerProfileCard, type PlayerProfileData } from "./player-profile";
+import { WeekTables, type WeekRow } from "@/components/development/week-tables";
+import { SESSION_TYPE_META } from "@/config/schedule";
+import { blockWeeks } from "@/lib/development/weeks";
+import type { WeekSession } from "@/lib/schedule/data";
+import type { LocalNow } from "@/lib/schedule/time";
+import { sessionStatus } from "@/lib/schedule/week";
+
+/** What the weekly tables need: the block's sessions, and who can leave feedback on them. */
+export interface WeekData {
+  sessions: WeekSession[];
+  now: LocalNow;
+  /** The player, or the consultant for a player they manage. */
+  canLog: boolean;
+}
+
+function weekRows(sessions: readonly WeekSession[], block: { categories: ReadonlyArray<{ id: string; name: string }> }, now: LocalNow, base: string): WeekRow[] {
+  const names = new Map(block.categories.map((c) => [c.id, c.name]));
+  return sessions.map((s) => ({
+    id: s.id,
+    date: s.date,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    type: s.type,
+    name: s.title || SESSION_TYPE_META[s.type].label,
+    focus: s.plannedCategoryIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n)),
+    status: sessionStatus(s, now),
+    hours: s.totalHours,
+    href: `${base}/week/${s.id}`,
+  }));
+}
 
 /**
  * The dashboard, top to bottom: Identity → Player Development → Pathways
@@ -232,6 +262,7 @@ function TrainingBlockSection({
   base,
   features,
   lock,
+  week,
 }: {
   plan: V3Plan;
   today: string;
@@ -239,6 +270,7 @@ function TrainingBlockSection({
   features: ReadonlySet<Feature>;
   /** The earlier part to do first, while a first block can't be added yet. */
   lock: V3SetupStep | null;
+  week: WeekData;
 }) {
   const showReports = features.has("reports");
   const block = plan.currentBlock ?? plan.nextBlock;
@@ -273,7 +305,7 @@ function TrainingBlockSection({
     <Section
       id="development"
       title={SECTION_TITLE.development}
-      description="The training block: each focus area is rated every week – trending up, staying the same, or trending down."
+      description="The training block, week by week: everything planned each week, and how each focus area is trending."
       action={<EditLink href={`${base}/blocks/${block.id}`} />}
     >
       <div className="space-y-5">
@@ -293,25 +325,32 @@ function TrainingBlockSection({
             </span>
           </p>
         </div>
-        {(showReports && block.progress.phase !== "upcoming") || (isCurrent && features.has("schedule")) ? (
-          <div className="-mt-3 flex flex-wrap gap-x-5 gap-y-1">
-            {isCurrent && features.has("schedule") ? (
-              <Link href={`${base}/week`} className="inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
-                <CalendarDays className="size-4" aria-hidden />
-                This week&apos;s sessions
-              </Link>
-            ) : null}
-            {showReports && block.progress.phase !== "upcoming" ? (
-              <Link href={`${base}/blocks/${block.id}/report`} className="inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
-                <FileText className="size-4" aria-hidden />
-                {isCurrent ? "End-of-block report (so far)" : "End-of-block report"}
-              </Link>
-            ) : null}
-          </div>
+        {showReports && block.progress.phase !== "upcoming" ? (
+          <Link href={`${base}/blocks/${block.id}/report`} className="-mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
+            <FileText className="size-4" aria-hidden />
+            {isCurrent ? "End-of-block report (so far)" : "End-of-block report"}
+          </Link>
         ) : null}
+
+        <div>
+          <h3 className="mb-2 font-semibold">Week by week</h3>
+          <WeekTables
+            weeks={blockWeeks(block, weekRows(week.sessions, block, week.now, base), today)}
+            today={today}
+            focusAreas={block.categories.map((c) => c.name)}
+            showSessions={features.has("schedule")}
+            canLog={week.canLog}
+            weekHref={(monday) => (monday === startOfWeek(today) ? `${base}/week` : `${base}/week?week=${monday}`)}
+            newSessionHref={week.canLog && features.has("schedule") ? (date) => `${base}/week/new?date=${date}` : null}
+          />
+          {features.has("schedule") ? null : (
+            <p className="mt-2 text-xs text-ink-3">Planning sessions week by week, and leaving feedback on each one, is part of the Self-directed and GOE Directed plans.</p>
+          )}
+        </div>
 
         {block.categories.length > 0 ? (
           <div className="space-y-3">
+            <h3 className="font-semibold">Trending</h3>
             <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full text-sm">
                 <caption className="sr-only">Focus areas, rated week by week</caption>
@@ -611,6 +650,7 @@ export function PlanView({
   viewerRole,
   features,
   profile,
+  week,
   stepsInPlan = true,
 }: {
   plan: V3Plan;
@@ -620,6 +660,8 @@ export function PlanView({
   features: ReadonlySet<Feature>;
   /** The Player Profile card: About me and the photo. */
   profile: PlayerProfileData;
+  /** Sessions for the weekly tables in Player Development. */
+  week: WeekData;
   /** False when the player's own plan has no action steps (the free profile). */
   stepsInPlan?: boolean;
 }) {
@@ -629,7 +671,7 @@ export function PlanView({
     <div className="space-y-4">
       <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} today={today} profile={profile} />
-      <TrainingBlockSection plan={plan} today={today} base={base} features={features} lock={v3SetupLock(steps, "block")} />
+      <TrainingBlockSection plan={plan} today={today} base={base} features={features} lock={v3SetupLock(steps, "block")} week={week} />
       <PathwaysSection
         plan={plan}
         today={today}
