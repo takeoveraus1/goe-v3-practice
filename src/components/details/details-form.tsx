@@ -53,6 +53,9 @@ export function PlayerDetailsForm({
           <Field label="Height (cm)" htmlFor="heightCm" error={e.heightCm}>
             <Input id="heightCm" name="heightCm" type="number" inputMode="numeric" min={100} max={250} placeholder="e.g. 185" defaultValue={defaults.heightCm ?? ""} />
           </Field>
+          <Field label={optional("Weight (kg)")} htmlFor="weightKg" error={e.weightKg}>
+            <Input id="weightKg" name="weightKg" type="number" inputMode="numeric" min={30} max={200} placeholder="e.g. 80" defaultValue={defaults.weightKg ?? ""} />
+          </Field>
           <Field label="Dominant hand" htmlFor="hand" error={e.hand}>
             <Select id="hand" name="hand" defaultValue={defaults.hand ?? ""}>
               <option value="">Not set</option>

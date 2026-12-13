@@ -45,7 +45,7 @@ test("focus areas have an hours target, shown on the week and in the report", as
 
   // The target is set on the block.
   await page.goto("/athlete");
-  await page.getByRole("link", { name: "Edit" }).nth(1).click();
+  await page.locator("#development").getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Hours target for the block").first()).toHaveValue("6");
 });
 

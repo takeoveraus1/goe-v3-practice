@@ -347,6 +347,8 @@ export const playerDetails = sqliteTable("player_details", {
   /** e.g. "Parramatta, NSW" */
   basedIn: text("based_in"),
   heightCm: integer("height_cm"),
+  /** Optional. */
+  weightKg: integer("weight_kg"),
   hand: text("hand", { enum: HANDS }),
   /** Keys from PLAYER_POSITIONS. */
   positions: text("positions", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
@@ -363,6 +365,21 @@ export const playerDetails = sqliteTable("player_details", {
   guardianPhone: text("guardian_phone"),
   guardianEmail: text("guardian_email"),
   updatedAt: integer("updated_at", { mode: "number" }),
+  updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+/**
+ * A player's profile photo (optional): one small JPEG, resized in the browser
+ * before upload and kept in the database itself, so no separate file storage
+ * service is needed.
+ */
+export const playerPhotos = sqliteTable("player_photos", {
+  athleteId: text("athlete_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: blob("data", { mode: "buffer" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "number" }).notNull(),
   updatedBy: text("updated_by").references(() => users.id, { onDelete: "set null" }),
 });
 

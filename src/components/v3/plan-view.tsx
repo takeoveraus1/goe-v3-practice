@@ -1,4 +1,4 @@
-import { CalendarDays, Check, CircleDashed, FileText, Flag, Lock, Pencil, Plus, UserRound } from "lucide-react";
+import { CalendarDays, Check, CircleDashed, FileText, Flag, Lock, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import { StepToggle } from "./step-toggle";
 import { TrendLegend, TrendMark } from "./trend";
 import type { Feature } from "@/config/tiers";
 import { SECTION_TITLE } from "@/config/dashboard";
+import { PlayerProfileCard, type PlayerProfileData } from "./player-profile";
 
 /**
  * The dashboard, top to bottom: Identity → Player Development → Pathways
@@ -156,7 +157,7 @@ function GettingStarted({ steps, base }: { steps: V3SetupStep[]; base: string })
   );
 }
 
-function IdentitySection({ plan, base, you }: { plan: V3Plan; base: string; you: boolean }) {
+function IdentitySection({ plan, base, you, today, profile }: { plan: V3Plan; base: string; you: boolean; today: string; profile: PlayerProfileData }) {
   const p = plan.profile;
   const primary = v3ArchetypeName(p?.primaryArchetype);
   const secondary = v3ArchetypeName(p?.secondaryArchetype);
@@ -165,46 +166,49 @@ function IdentitySection({ plan, base, you }: { plan: V3Plan; base: string; you:
       id="identity"
       title={SECTION_TITLE.identity}
       description={you ? "Who you are as a player, and where you're at right now." : "Who the player is, and where they're at right now."}
-      action={<EditLink href={`${base}/profile`} />}
+      action={profile.editHref ? <EditLink href={profile.editHref} label="Edit details" /> : null}
     >
-      {primary || (p && p.contexts.length) ? (
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Archetype</p>
-            {primary ? (
-              <p className="mt-1 text-lg font-semibold leading-snug">
-                {primary}
-                {secondary ? <span className="font-normal text-ink-2"> with {secondary}</span> : null}
-              </p>
-            ) : (
-              <p className="mt-1 text-sm text-ink-3">Not set yet.</p>
-            )}
-          </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Current context</p>
-            {p && p.contexts.length > 0 ? (
-              <ul className="mt-2 flex flex-wrap gap-1.5">
-                {p.contexts.map((c) => (
-                  <li key={c}>
-                    <Badge tone="accent">{v3ContextName(c)}</Badge>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-sm text-ink-3">Not set yet.</p>
-            )}
-            {p?.contextNote ? <p className="mt-2 whitespace-pre-line text-sm text-ink-2">{p.contextNote}</p> : null}
-          </div>
+      <PlayerProfileCard profile={profile} today={today} you={you} />
+      <div className="mt-5 border-t border-line pt-5">
+        <div className="mb-3 flex items-start justify-between gap-4">
+          <h3 className="font-semibold">Archetype and where things are at</h3>
+          <EditLink href={`${base}/profile`} />
         </div>
-      ) : (
-        <Empty action={<ButtonLink href={`${base}/profile`} size="sm">Set identity & archetype</ButtonLink>}>
-          Pick an archetype (just a label – no scores) and say where things are at: off-season, lead-up to trials, coming back from injury…
-        </Empty>
-      )}
-      <Link href={`${base}/about`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
-        <UserRound className="size-4" aria-hidden />
-        About me
-      </Link>
+        {primary || (p && p.contexts.length) ? (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Archetype</p>
+              {primary ? (
+                <p className="mt-1 text-lg font-semibold leading-snug">
+                  {primary}
+                  {secondary ? <span className="font-normal text-ink-2"> with {secondary}</span> : null}
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-ink-3">Not set yet.</p>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-ink-3">Current context</p>
+              {p && p.contexts.length > 0 ? (
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {p.contexts.map((c) => (
+                    <li key={c}>
+                      <Badge tone="accent">{v3ContextName(c)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-sm text-ink-3">Not set yet.</p>
+              )}
+              {p?.contextNote ? <p className="mt-2 whitespace-pre-line text-sm text-ink-2">{p.contextNote}</p> : null}
+            </div>
+          </div>
+        ) : (
+          <Empty action={<ButtonLink href={`${base}/profile`} size="sm">Set the archetype</ButtonLink>}>
+            Pick an archetype (just a label – no scores) and say where things are at: off-season, lead-up to trials, coming back from injury…
+          </Empty>
+        )}
+      </div>
     </Section>
   );
 }
@@ -606,6 +610,7 @@ export function PlanView({
   base,
   viewerRole,
   features,
+  profile,
   stepsInPlan = true,
 }: {
   plan: V3Plan;
@@ -613,6 +618,8 @@ export function PlanView({
   base: string;
   viewerRole: Role;
   features: ReadonlySet<Feature>;
+  /** The Player Profile card: About me and the photo. */
+  profile: PlayerProfileData;
   /** False when the player's own plan has no action steps (the free profile). */
   stepsInPlan?: boolean;
 }) {
@@ -621,7 +628,7 @@ export function PlanView({
   return (
     <div className="space-y-4">
       <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} />
-      <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} />
+      <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} today={today} profile={profile} />
       <TrainingBlockSection plan={plan} today={today} base={base} features={features} lock={v3SetupLock(steps, "block")} />
       <PathwaysSection
         plan={plan}

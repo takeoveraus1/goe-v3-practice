@@ -13,6 +13,8 @@ export interface PlayerDetailsValues {
   dateOfBirth: string | null;
   basedIn: string | null;
   heightCm: number | null;
+  /** Optional. */
+  weightKg: number | null;
   hand: Hand | null;
   positions: string[];
   school: string | null;
@@ -30,6 +32,7 @@ export const EMPTY_DETAILS: PlayerDetailsValues = {
   dateOfBirth: null,
   basedIn: null,
   heightCm: null,
+  weightKg: null,
   hand: null,
   positions: [],
   school: null,
@@ -158,6 +161,7 @@ const FIELDS = [
   "dateOfBirth",
   "basedIn",
   "heightCm",
+  "weightKg",
   "hand",
   "school",
   "schoolFinishYear",
@@ -206,6 +210,7 @@ export function parseDetailsForm(formData: FormData, today: string, { required =
       }),
     basedIn: text(80),
     heightCm: wholeNumber(100, 250, "Enter your height in centimetres, e.g. 185."),
+    weightKg: wholeNumber(30, 200, "Enter your weight in kilograms, e.g. 80 – or leave it blank."),
     hand: z
       .string()
       .transform((v, ctx) => {

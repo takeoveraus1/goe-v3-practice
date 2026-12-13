@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { PlayerDetailsForm } from "@/components/details/details-form";
+import { PhotoUpload } from "@/components/photo/photo-upload";
+import { Card } from "@/components/ui/card";
+import { getPhotoUrl } from "@/lib/photo-data";
 import { PageHeader } from "@/components/shell/app-shell";
 import { SavedNotice } from "@/components/v3/saved-notice";
 import { V3_VERSION_LABEL } from "@/config/v3";
@@ -17,7 +20,7 @@ export const metadata: Metadata = { title: "About me" };
  */
 export default async function AboutMePage({ searchParams }: PageProps<"/athlete/about">) {
   const user = await requireUser("athlete");
-  const [{ saved }, details, day] = await Promise.all([searchParams, getPlayerDetails(user.id), today()]);
+  const [{ saved }, details, day, photo] = await Promise.all([searchParams, getPlayerDetails(user.id), today(), getPhotoUrl(user.id)]);
   const required = missingDetails(details, day).length > 0;
   const title = !required ? "About me" : detailsAreEmpty(details) ? `Welcome, ${user.name.split(" ")[0]}! Tell us about you` : "Finish your details";
   return (
@@ -32,6 +35,10 @@ export default async function AboutMePage({ searchParams }: PageProps<"/athlete/
         }
       />
       <SavedNotice saved={saved} />
+      <Card className="mb-4 p-5">
+        <h2 className="mb-4 text-base font-semibold">Profile photo</h2>
+        <PhotoUpload name={user.name} src={photo} />
+      </Card>
       <PlayerDetailsForm defaults={details ?? EMPTY_DETAILS} cancelHref="/athlete" welcome={required} />
     </div>
   );

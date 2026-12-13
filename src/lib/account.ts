@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { athleteProfiles, playerContacts, playerDetails, playerFiles, users, v3Blocks, v3Profiles, v3Sessions } from "@/db/schema";
+import { athleteProfiles, playerContacts, playerDetails, playerFiles, playerPhotos, users, v3Blocks, v3Profiles, v3Sessions } from "@/db/schema";
 import { wipeAthletePlan, type Tx } from "@/db/wipe-athlete";
 
 /**
@@ -28,6 +28,7 @@ async function deleteOne(tx: Tx, userId: string): Promise<void> {
   await tx.delete(playerContacts).where(eq(playerContacts.athleteId, userId));
   await tx.delete(playerFiles).where(eq(playerFiles.athleteId, userId));
   await tx.delete(playerDetails).where(eq(playerDetails.athleteId, userId));
+  await tx.delete(playerPhotos).where(eq(playerPhotos.athleteId, userId));
   await tx.delete(athleteProfiles).where(eq(athleteProfiles.userId, userId));
 
   // Things this person did on other players' plans stay, without their name on them.
@@ -37,6 +38,7 @@ async function deleteOne(tx: Tx, userId: string): Promise<void> {
   await tx.update(v3Sessions).set({ createdBy: null }).where(eq(v3Sessions.createdBy, userId));
   await tx.update(playerDetails).set({ updatedBy: null }).where(eq(playerDetails.updatedBy, userId));
   await tx.update(playerFiles).set({ uploadedBy: null }).where(eq(playerFiles.uploadedBy, userId));
+  await tx.update(playerPhotos).set({ updatedBy: null }).where(eq(playerPhotos.updatedBy, userId));
   await tx.update(playerContacts).set({ createdBy: null }).where(eq(playerContacts.createdBy, userId));
   await tx.update(playerContacts).set({ updatedBy: null }).where(eq(playerContacts.updatedBy, userId));
 

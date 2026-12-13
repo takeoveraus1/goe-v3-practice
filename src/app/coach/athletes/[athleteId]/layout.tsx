@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Avatar } from "@/components/shell/app-shell";
+import { PlayerPhoto } from "@/components/photo/player-photo";
 import { Badge } from "@/components/ui/badge";
 import { ChangePlanForm } from "@/components/tiers/change-plan-form";
 import { V3CoachTabs } from "@/components/v3/coach-tabs";
@@ -10,13 +10,14 @@ import { v3ArchetypeName, v3ContextName } from "@/config/v3";
 import { requireCoachOfAthlete } from "@/lib/auth/dal";
 import { addDays } from "@/lib/dates";
 import { today } from "@/lib/today";
+import { getPhotoUrl } from "@/lib/photo-data";
 import { getV3Plan } from "@/lib/v3/data";
 
 export default async function V3CoachAthleteLayout({ children, params }: LayoutProps<"/coach/athletes/[athleteId]">) {
   const { athleteId } = await params;
   const { profile } = await requireCoachOfAthlete(athleteId);
   const day = await today();
-  const plan = await getV3Plan(athleteId, day);
+  const [plan, photo] = await Promise.all([getV3Plan(athleteId, day), getPhotoUrl(athleteId)]);
   if (!plan) notFound();
   const since = addDays(day, -14);
   const primary = v3ArchetypeName(plan.profile?.primaryArchetype);
@@ -30,7 +31,7 @@ export default async function V3CoachAthleteLayout({ children, params }: LayoutP
         All athletes
       </Link>
       <div className="mb-5 flex flex-wrap items-center gap-4">
-        <Avatar name={plan.athlete.name} className="size-12 text-base" />
+        <PlayerPhoto name={plan.athlete.name} src={photo} className="size-12 text-base" />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">{plan.athlete.name}</h1>
           <p className="text-sm text-ink-3">{profile.managed ? "Managed by you · no login, no reminders" : plan.athlete.email}</p>

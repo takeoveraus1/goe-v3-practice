@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
 import { Logo } from "@/components/brand/logo";
 import { ClockBanner } from "@/components/clock/clock-controls";
-import { Avatar } from "@/components/shell/app-shell";
+import { PlayerPhoto } from "@/components/photo/player-photo";
 import { SidebarNav, TabBar, type NavItem } from "@/components/shell/nav-link";
 import { V3_FULL_LABEL, V3_SHORT_LABEL, V3_VERSION_LABEL } from "@/config/v3";
 import type { SessionUser } from "@/lib/auth/dal";
@@ -41,6 +41,7 @@ export function V3Shell({
   nav,
   homeHref,
   planHref,
+  photo = null,
   children,
 }: {
   user: SessionUser;
@@ -48,6 +49,8 @@ export function V3Shell({
   homeHref: string;
   /** Players: their subscription plan, next to the account link (it isn't a dashboard section, so it's not in the menu). */
   planHref?: string;
+  /** The player's profile photo, shown in place of their initials. */
+  photo?: string | null;
   children: ReactNode;
 }) {
   return (
@@ -71,7 +74,7 @@ export function V3Shell({
         ) : null}
         <div className="flex items-center gap-3 border-t border-line px-2 pt-4">
           <Link href={`${homeHref}/account`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:opacity-80" aria-label="Your account">
-            <Avatar name={user.name} />
+            <PlayerPhoto name={user.name} src={photo} className="size-9 text-sm" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-ink">{user.name}</p>
               <p className="text-xs text-ink-3">{user.role === "coach" ? "Coach" : "Athlete"} · Account</p>
@@ -94,7 +97,7 @@ export function V3Shell({
             </Link>
           ) : null}
           <Link href={`${homeHref}/account`} aria-label="Your account" className="rounded-full hover:opacity-80">
-            <Avatar name={user.name} className="size-8 text-xs" />
+            <PlayerPhoto name={user.name} src={photo} className="size-8 text-xs" />
           </Link>
           <LogoutButton />
         </div>

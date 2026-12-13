@@ -16,32 +16,67 @@ async function asCoach(browser: Browser, run: (page: Page) => Promise<void>) {
   await context.close();
 }
 
+/** A tiny red PNG: the browser turns it into a small square JPEG before it's sent. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+
 const CSV = "Name,Role,Team,Email,Phone\nExample Coach,Head coach,Example Basketball Club,coach@example.com,0400 000 000\nSample Scout,Scout,Sample College,scout@example.org,0491 570 006\n";
 
-test("a player keeps their details in About me, and their consultant can see them", async ({ page, browser }) => {
+test("a player keeps their details and photo in About me, and they show on the profile card for them and their consultant", async ({ page, browser }) => {
   await login(page, "jordan@goe.test");
   await page.getByRole("link", { name: "Your account" }).first().click();
   await page.getByRole("link", { name: "About me" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "About me" })).toBeVisible();
   await expect(page.getByLabel("Instagram")).toHaveValue("@goedemo.jordan");
   await page.getByLabel("Height (cm)").fill("190");
+  // Weight is optional.
+  await expect(page.getByLabel("Weight (kg) (optional)")).toHaveValue("84");
+  await page.getByLabel("Weight (kg) (optional)").fill("85");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/athlete\/about\?saved=details$/);
   await expect(page.getByText("Details saved.")).toBeVisible();
   await expect(page.getByLabel("Height (cm)")).toHaveValue("190");
 
+  // A profile photo (optional): only a picture will do, and it's shrunk before it's sent.
+  await page.getByLabel("Add a photo").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a picture") });
+  await expect(page.getByText("Choose a picture – a JPEG or PNG.")).toBeVisible();
+  await page.getByLabel("Add a photo").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByText("Photo saved.")).toBeVisible();
+  const photo = page.getByRole("img", { name: "Profile photo of Jordan Ellis" });
+  await expect(photo).toBeVisible();
+  const photoSrc = (await photo.getAttribute("src"))!;
+  expect((await page.request.get(photoSrc)).headers()["content-type"]).toBe("image/jpeg");
+
+  // The Player Profile card at the top of the dashboard.
+  await page.goto("/athlete");
+  const card = page.locator("#identity");
+  await expect(card.getByRole("img", { name: "Profile photo of Jordan Ellis" })).toBeVisible();
+  for (const text of ["190 cm", "85 kg", "PG / SG", "Right"]) await expect(card.getByText(text, { exact: true })).toBeVisible();
+  await expect(card.getByText("Sam Ellis", { exact: false })).toBeVisible();
+  await card.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/\/athlete\/about$/);
+
   await asCoach(browser, async (coach) => {
     await coach.getByRole("link", { name: /Jordan Ellis/ }).last().click();
-    await coach.getByRole("link", { name: "About me", exact: true }).click();
-    await expect(coach.getByText("The player adds and updates these themselves.")).toBeVisible();
-    await expect(coach.getByText("190 cm")).toBeVisible();
-    await expect(coach.getByText("PG / SG")).toBeVisible();
-    await expect(coach.getByText(/· age 1[78]/)).toBeVisible();
-    await expect(coach.getByRole("link", { name: "@goedemo.jordan" })).toHaveAttribute("href", "https://www.instagram.com/goedemo.jordan/");
-    await expect(coach.getByText("Sam Ellis")).toBeVisible();
+    const coachCard = coach.locator("#identity");
+    await expect(coachCard.getByRole("img", { name: "Profile photo of Jordan Ellis" })).toBeVisible();
+    for (const text of ["190 cm", "85 kg", "PG / SG"]) await expect(coachCard.getByText(text, { exact: true })).toBeVisible();
+    await expect(coachCard.getByText(/^Age 1[78]$/)).toBeVisible();
+    await expect(coachCard.getByRole("link", { name: "Instagram @goedemo.jordan" })).toHaveAttribute("href", "https://www.instagram.com/goedemo.jordan/");
+    await expect(coachCard.getByText("Sam Ellis", { exact: false })).toBeVisible();
     // A player's own details are theirs to change.
+    await expect(coachCard.getByRole("link", { name: "Edit details" })).toHaveCount(0);
+    await coach.goto(coach.url().replace(/[?#].*$/, "") + "/about");
+    await expect(coach.getByText("The player adds and updates these themselves.")).toBeVisible();
     await expect(coach.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await expect(coach.getByLabel("Add a photo")).toHaveCount(0);
   });
+
+  // Nobody else can get the photo.
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await login(otherPage, "mia@goe.test");
+  expect((await otherPage.request.get(photoSrc)).status()).toBe(404);
+  await other.close();
 });
 
 test("a player turns an uploaded spreadsheet into a contacts list they can edit and add to @mobile", async ({ page, browser }) => {
@@ -323,7 +358,15 @@ test("a consultant fills in the details and contacts for a player they manage", 
   await page.getByRole("button", { name: "Add player" }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/?]+\?saved=player-added$/);
 
-  await page.getByRole("link", { name: "About me", exact: true }).click();
+  // Nothing in About me yet: the profile card asks for it.
+  await expect(page.locator("#identity").getByText(/hasn't added their details yet/)).toBeVisible();
+  await page.locator("#identity").getByRole("link", { name: "Edit details" }).click();
+  // The consultant adds (and can remove) their photo.
+  await page.getByLabel("Add a photo").setInputFiles({ name: "drew.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByRole("img", { name: `Profile photo of ${name}` }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByText("Photo removed.")).toBeVisible();
+  await expect(page.getByLabel("Add a photo")).toBeAttached();
   await page.getByLabel("Date of birth").fill("2010-01-15");
   await page.getByLabel("Where they're based").fill("Penrith, NSW");
   await page.getByRole("button", { name: "Save", exact: true }).click();

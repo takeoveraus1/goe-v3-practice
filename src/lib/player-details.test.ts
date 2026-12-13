@@ -43,6 +43,7 @@ describe("the About me form", () => {
         dateOfBirth: "2010-03-14",
         basedIn: " Parramatta, NSW ",
         heightCm: "188",
+        weightKg: "84",
         hand: "right",
         positions: ["pg", "sg", "pg"],
         school: "Demo High",
@@ -63,6 +64,7 @@ describe("the About me form", () => {
         dateOfBirth: "2010-03-14",
         basedIn: "Parramatta, NSW",
         heightCm: 188,
+        weightKg: 84,
         hand: "right",
         positions: ["pg", "sg"],
         school: "Demo High",
@@ -89,6 +91,7 @@ describe("the About me form", () => {
       form({
         dateOfBirth: "2027-01-01",
         heightCm: "6.2",
+        weightKg: "840",
         hand: "both",
         positions: ["goalie"],
         instagram: "not a handle",
@@ -102,7 +105,7 @@ describe("the About me form", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(Object.keys(result.fieldErrors).sort()).toEqual(
-      ["dateOfBirth", "guardianEmail", "guardianPhone", "hand", "heightCm", "highlightsUrl", "instagram", "positions", "xHandle"].sort(),
+      ["dateOfBirth", "guardianEmail", "guardianPhone", "hand", "heightCm", "highlightsUrl", "instagram", "positions", "weightKg", "xHandle"].sort(),
     );
     expect(result.fieldErrors.dateOfBirth).toBe("The date of birth has to be in the past.");
   });

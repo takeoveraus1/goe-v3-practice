@@ -85,6 +85,13 @@
       "when": 1796704373445,
       "tag": "0011_player_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797140569817,
+      "tag": "0012_profile_photo_and_weight",
+      "breakpoints": true
     }
   ]
 }

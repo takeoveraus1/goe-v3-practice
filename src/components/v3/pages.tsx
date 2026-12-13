@@ -24,6 +24,8 @@ import { ContactsHome } from "@/components/contacts/contacts-home";
 import { SECTION_TITLE } from "@/config/dashboard";
 import { db } from "@/db";
 import { showsContactRegister } from "@/lib/contacts-data";
+import { getPhotoUrl } from "@/lib/photo-data";
+import { getPlayerDetails } from "@/lib/player-details-data";
 import { SavedNotice } from "./saved-notice";
 import { getAthleteTier, viewerFeatures } from "@/lib/tiers";
 import { hasFeature } from "@/config/tiers";
@@ -74,11 +76,13 @@ export async function PlanBody({
   header,
   footer,
 }: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
-  const [loaded, features, managed, tier] = await Promise.all([
+  const [loaded, features, managed, tier, details, photo] = await Promise.all([
     loadPlan(athleteId),
     viewerFeatures({ role: viewerRole }, athleteId),
     isManagedPlayer(athleteId),
     getAthleteTier(athleteId),
+    getPlayerDetails(athleteId),
+    getPhotoUrl(athleteId),
   ]);
   // The free profile has no action steps. Its consultant can still see them, with a note.
   const stepsInPlan = managed || hasFeature(tier, "action_steps");
@@ -86,7 +90,16 @@ export async function PlanBody({
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
-      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} stepsInPlan={stepsInPlan} />
+      <PlanView
+        plan={loaded.plan}
+        today={loaded.today}
+        base={base}
+        viewerRole={viewerRole}
+        features={features}
+        stepsInPlan={stepsInPlan}
+        // A player's details are theirs; a consultant changes them only for players they manage.
+        profile={{ name: loaded.plan.athlete.name, details, photo, editHref: viewerRole === "athlete" || managed ? `${base}/about` : null }}
+      />
       <ContactRegisterSection athleteId={athleteId} base={base} viewerRole={viewerRole} managed={managed} included={hasFeature(tier, "contacts")} />
       {footer}
     </>

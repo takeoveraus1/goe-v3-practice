@@ -52,6 +52,7 @@ export function PlayerDetailsView({ details, today, playerName }: { details: Pla
           <Row label="Based in">{d.basedIn ?? notSet}</Row>
           <Row label="Position(s)">{d.positions.length ? positionsLabel(d.positions) : notSet}</Row>
           <Row label="Height">{d.heightCm ? `${d.heightCm} cm` : notSet}</Row>
+          <Row label="Weight">{d.weightKg ? `${d.weightKg} kg` : notSet}</Row>
           <Row label="Dominant hand">{d.hand ? HAND_NAME[d.hand] : notSet}</Row>
           <Row label="School">
             {d.school || d.schoolFinishYear ? (
