@@ -291,6 +291,8 @@ test("coach sees review points and leaves feedback on a check-in", async ({ page
   await expect(page.getByRole("heading", { name: "Review points coming up" })).toBeVisible();
   await expect(page.getByText("End-of-block review · Return to play")).toBeVisible();
   await expect(page.getByText("Starting wing and lockdown defender, Australian U20 women's national team", { exact: false })).toBeVisible();
+  // Each player card shows the next stage on the roadmap.
+  await expect(page.getByText(/U18 Championship – game 1 – .* \(most pressing\)/)).toBeVisible();
 
   await page.getByRole("link", { name: /^Mia Chen Week 3/ }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/]+\/check-ins$/);

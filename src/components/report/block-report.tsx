@@ -234,8 +234,12 @@ export function BlockReportView({
 
       <ReportSection
         number={2}
-        title="Goals and progress"
-        description={you ? "Your goals and how far through the action steps you are." : `${first}'s goals and how far through the action steps they are.`}
+        title="Pathways and progress"
+        description={
+          you
+            ? "Where you're aiming to be, the road there, and how far through the action steps you are."
+            : `Where ${first} is aiming to be, the road there, and how far through the action steps they are.`
+        }
       >
         {report.aim ? (
           <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-2">
@@ -243,6 +247,28 @@ export function BlockReportView({
             <span className="font-medium text-ink">{[report.aim.role, report.aim.team].filter(Boolean).join(", ")}</span>
             {report.aim.year ? ` by ${report.aim.year}` : ""}
           </p>
+        ) : null}
+        {report.roadmap.length ? (
+          <div>
+            <h3 className="font-semibold">The road there</h3>
+            <ol className="mt-2 space-y-1.5" aria-label="Roadmap, in order">
+              {report.roadmap.map((stage, i) => (
+                <li key={i} className="flex items-start gap-3 text-sm">
+                  <span className="w-28 shrink-0 text-ink-3 tabular">{longDate(stage.date)}</span>
+                  <span className={stage.past ? "text-ink-3" : "text-ink"}>
+                    <span className="font-medium">{stage.title}</span>
+                    {stage.detail ? <span className="text-ink-3"> – {stage.detail}</span> : null}
+                    {stage.pressing ? (
+                      <Badge tone="accent" className="ml-2">
+                        Most pressing
+                      </Badge>
+                    ) : null}
+                    {stage.past ? <span className="ml-2 text-xs">Done</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
         ) : null}
         {report.goals.length ? (
           report.goals.map((goal) => (

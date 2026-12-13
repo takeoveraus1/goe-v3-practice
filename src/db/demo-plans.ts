@@ -414,9 +414,9 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
       ["Make the state team for nationals", null, inDays(120)],
     ]);
     await db.insert(v3Milestones).values([
-      { athleteId: mia, date: inDays(45), title: "U18 Championship – game 1", detail: null, pressing: true },
-      { athleteId: mia, date: inDays(120), title: "State team selection", detail: null },
-      { athleteId: mia, date: inDays(240), title: "U18 Nationals", detail: null },
+      { athleteId: mia, date: inDays(45), title: "U18 Championship – game 1", detail: "Back to full minutes", pressing: true },
+      { athleteId: mia, date: inDays(120), title: "State team selection", detail: "Selectors watch the championship" },
+      { athleteId: mia, date: inDays(240), title: "U18 Nationals", detail: "Play for the state team" },
     ]);
   }
 

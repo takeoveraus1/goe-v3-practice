@@ -163,9 +163,22 @@ function ReportDocument({ report }: { report: BlockReport }) {
           </T>
         </Part>
 
-        <Part n={2} title="Goals and progress">
+        <Part n={2} title="Pathways and progress">
           {report.aim ? (
             <T style={{ marginBottom: 6 }}>{`Aiming for: ${[report.aim.role, report.aim.team].filter(Boolean).join(", ")}${report.aim.year ? ` by ${report.aim.year}` : ""}`}</T>
+          ) : null}
+          {report.roadmap.length ? (
+            <View style={{ marginBottom: 6 }} wrap={false}>
+              <T style={{ fontFamily: "Helvetica-Bold", marginBottom: 2 }}>The road there</T>
+              {report.roadmap.map((stage, i) => (
+                <View key={i} style={{ flexDirection: "row", marginTop: 2 }}>
+                  <T style={{ width: 70, color: INK_3 }}>{formatDate(stage.date, { day: "numeric", month: "short", year: "numeric" })}</T>
+                  <T style={{ flex: 1, color: stage.past ? INK_3 : INK }}>
+                    {`${stage.title}${stage.detail ? ` – ${stage.detail}` : ""}${stage.pressing ? "  (most pressing)" : ""}${stage.past ? "  (done)" : ""}`}
+                  </T>
+                </View>
+              ))}
+            </View>
           ) : null}
           {report.goals.length ? (
             report.goals.map((g) => (

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AddManagedPlayerForm } from "@/components/coach/add-managed-player-form";
 import { InviteCode } from "@/components/coach/invite-code";
-import { Avatar, PageHeader } from "@/components/shell/app-shell";
+import { PlayerPhoto } from "@/components/photo/player-photo";
+import { PageHeader } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +20,7 @@ import { TIER_META, hasFeature, type Tier } from "@/config/tiers";
 import { db } from "@/db";
 import { athleteProfiles } from "@/db/schema";
 import { endOfBlockCall } from "@/lib/calls";
+import { getPhotoUrl } from "@/lib/photo-data";
 
 export const metadata: Metadata = { title: "Athletes" };
 
@@ -47,6 +49,7 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
     getV3Roster(coach.id, today),
     db.query.athleteProfiles.findMany({ columns: { userId: true, tier: true, managed: true }, where: eq(athleteProfiles.coachId, coach.id) }),
   ]);
+  const photos = new Map(await Promise.all(roster.map(async (plan) => [plan.athlete.id, await getPhotoUrl(plan.athlete.id)] as const)));
   const tierOf = new Map(profiles.map((p) => [p.userId, p.tier]));
   const managedIds = new Set(profiles.filter((p) => p.managed).map((p) => p.userId));
   // Self-directed players get a 20-minute call after each block.
@@ -223,9 +226,11 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
             const secondary = v3ArchetypeName(plan.profile?.secondaryArchetype);
             const tier = tierOf.get(plan.athlete.id) ?? "free";
             const status = hasFeature(tier, "check_ins") ? checkInLabel(plan, today) : { text: "No weekly check-ins on this plan", warn: false };
-            const steps = Object.values(plan.goals).flatMap((g) => g?.steps ?? []);
+            // The steps the player sees on their dashboard: the most pressing goal's.
+            const steps = plan.goals.pressing?.steps ?? [];
             const stepsDone = steps.filter((s) => s.doneAt).length;
             const aim = [plan.profile?.aimRole, plan.profile?.aimTeam].filter(Boolean).join(", ");
+            const nextStage = plan.milestones.filter((m) => m.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
             return (
               <li key={plan.athlete.id}>
                 <Link
@@ -233,7 +238,7 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
                   className="flex h-full flex-col rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-line-strong hover:bg-surface-2/40"
                 >
                   <div className="flex items-start gap-3">
-                    <Avatar name={plan.athlete.name} className="size-10 text-sm" />
+                    <PlayerPhoto name={plan.athlete.name} src={photos.get(plan.athlete.id) ?? null} className="size-10 text-sm" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{plan.athlete.name}</p>
                       <p className="truncate text-xs text-ink-3">{primary ? `${primary}${secondary ? ` / ${secondary}` : ""}` : "Archetype not set"}</p>
@@ -296,9 +301,17 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
 
                   <dl className="mt-3 space-y-1 text-xs">
                     <div className="flex gap-1.5">
-                      <dt className="shrink-0 font-medium text-accent">Roadmap:</dt>
+                      <dt className="shrink-0 font-medium text-accent">3-year aim:</dt>
                       <dd className="line-clamp-2 text-ink-3">
                         {aim ? `${aim}${plan.profile?.aimYear ? ` (by ${plan.profile.aimYear})` : ""}` : "not set yet"}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt className="shrink-0 font-medium text-accent">Next stage:</dt>
+                      <dd className="line-clamp-2 text-ink-3">
+                        {nextStage
+                          ? `${nextStage.title} – ${formatDate(nextStage.date, { day: "numeric", month: "short", year: "numeric" })}${nextStage.pressing ? " (most pressing)" : ""}`
+                          : "roadmap not mapped out yet"}
                       </dd>
                     </div>
                     <div className="flex gap-1.5">

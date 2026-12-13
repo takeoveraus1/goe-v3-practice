@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
 
-/** End-of-block report: focus areas + hours, goals + progress, reflections + journal, and the PDF. */
+/** End-of-block report: focus areas + hours, pathways + progress, reflections + journal, and the PDF. */
 
 test("a player opens their end-of-block report and downloads it as a PDF @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
@@ -16,8 +16,12 @@ test("a player opens their end-of-block report and downloads it as a PDF @mobile
   await expect(page.getByRole("img", { name: "Ball security under pressure, week 2: Trending up" })).toBeVisible();
   await expect(page.getByText("hours logged")).toBeVisible();
 
-  // 2. Goals and action-step progress.
-  await expect(page.getByRole("heading", { name: "Goals and progress" })).toBeVisible();
+  // 2. Pathways: the 3-year aim, the road there, and action-step progress.
+  await expect(page.getByRole("heading", { name: "Pathways and progress" })).toBeVisible();
+  const road = page.getByRole("list", { name: "Roadmap, in order" });
+  await expect(road.getByRole("listitem")).toHaveCount(4);
+  await expect(road.getByRole("listitem").nth(1)).toContainText("NBL1 East – round 1");
+  await expect(road.getByRole("listitem").nth(1)).toContainText("Most pressing");
   await expect(page.getByRole("heading", { name: "Earn a starting spot in the NBL1 East rotation by round 1" })).toBeVisible();
   await expect(page.getByText(/\d+ of \d+ steps done/).first()).toBeVisible();
 

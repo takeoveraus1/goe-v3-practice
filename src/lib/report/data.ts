@@ -14,7 +14,7 @@ import { hoursByWeek, stepProgress, summarizeRatings, summarizeTrends, type Rati
 /**
  * Everything in one end-of-block report, gathered for one block:
  *   1. focus areas – the trend each week, the overall direction, and hours
- *   2. goals and action-step progress
+ *   2. pathways – the 3-year aim, the road there, and goal / action-step progress
  *   3. reflections – weekly check-in journals, coach feedback and session notes
  * It works mid-block too ("so far").
  */
@@ -38,6 +38,17 @@ export interface ReportGoal {
   steps: Array<{ text: string; done: boolean; doneInBlock: boolean; dueDate: string | null }>;
   progress: { done: number; total: number; fraction: number };
   doneInBlock: number;
+}
+
+/** A stage on the roadmap, in date order. */
+export interface ReportStage {
+  date: string;
+  title: string;
+  detail: string | null;
+  /** The stage the most pressing goal is about. */
+  pressing: boolean;
+  /** The date has passed. */
+  past: boolean;
 }
 
 export interface ReportCheckIn {
@@ -85,6 +96,7 @@ export interface BlockReport {
     totalHours: number;
     doneByType: Record<SessionType, number>;
   };
+  roadmap: ReportStage[];
   goals: ReportGoal[];
   checkIns: ReportCheckIn[];
   journal: ReportJournalEntry[];
@@ -205,6 +217,9 @@ export async function getBlockReport(blockId: string, now: LocalNow, timeZone: s
       totalHours: sessions.reduce((n, s) => n + s.totalHours, 0),
       doneByType,
     },
+    roadmap: [...plan.milestones]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((m) => ({ date: m.date, title: m.title, detail: m.detail, pressing: m.pressing, past: m.date < now.date })),
     goals,
     checkIns,
     journal,

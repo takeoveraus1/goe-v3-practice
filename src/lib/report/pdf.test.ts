@@ -28,6 +28,10 @@ const report: BlockReport = {
     },
   ],
   sessions: { planned: 12, done: 9, skipped: 1, notLogged: 1, upcoming: 1, totalHours: 11.5, doneByType: { workout: 4, training: 4, game: 1 } },
+  roadmap: [
+    { date: "2026-11-10", title: "Club trials", detail: null, pressing: false, past: true },
+    { date: "2027-04-01", title: "NBL1 East – round 1", detail: "Aiming to start in the rotation", pressing: true, past: false },
+  ],
   goals: [
     {
       horizonName: "Most pressing",
@@ -69,6 +73,7 @@ describe("end-of-block report PDF", () => {
       ...report,
       aim: null,
       focusAreas: [],
+      roadmap: [],
       goals: [],
       checkIns: [],
       journal: [],
