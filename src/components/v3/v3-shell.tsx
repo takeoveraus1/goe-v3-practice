@@ -1,4 +1,4 @@
-import { FlaskConical, LogOut } from "lucide-react";
+import { BadgeCheck, FlaskConical, LogOut } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
@@ -36,7 +36,20 @@ function LogoutButton() {
 }
 
 /** App shell for GOE Platform – Version 3 Practice. Clearly labelled on every screen. */
-export function V3Shell({ user, nav, homeHref, children }: { user: SessionUser; nav: NavItem[]; homeHref: string; children: ReactNode }) {
+export function V3Shell({
+  user,
+  nav,
+  homeHref,
+  planHref,
+  children,
+}: {
+  user: SessionUser;
+  nav: NavItem[];
+  homeHref: string;
+  /** Players: their subscription plan, next to the account link (it isn't a dashboard section, so it's not in the menu). */
+  planHref?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="min-h-dvh lg:pl-64">
       {/* Desktop sidebar */}
@@ -50,6 +63,12 @@ export function V3Shell({ user, nav, homeHref, children }: { user: SessionUser; 
         <div className="mt-8 flex-1">
           <SidebarNav items={nav} />
         </div>
+        {planHref ? (
+          <Link href={planHref} className="mb-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-ink-3 hover:bg-surface-2 hover:text-ink">
+            <BadgeCheck className="size-[18px]" aria-hidden />
+            My plan
+          </Link>
+        ) : null}
         <div className="flex items-center gap-3 border-t border-line px-2 pt-4">
           <Link href={`${homeHref}/account`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:opacity-80" aria-label="Your account">
             <Avatar name={user.name} />
@@ -69,6 +88,11 @@ export function V3Shell({ user, nav, homeHref, children }: { user: SessionUser; 
           <V3Pill short />
         </Link>
         <div className="flex items-center gap-2">
+          {planHref ? (
+            <Link href={planHref} aria-label="My plan" className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink">
+              <BadgeCheck className="size-5" aria-hidden />
+            </Link>
+          ) : null}
           <Link href={`${homeHref}/account`} aria-label="Your account" className="rounded-full hover:opacity-80">
             <Avatar name={user.name} className="size-8 text-xs" />
           </Link>

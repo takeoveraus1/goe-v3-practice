@@ -64,7 +64,7 @@ test("only the player and their coach can see a report", async ({ page, browser 
   const coachPage = await coach.newPage();
   await login(coachPage, "coach@goe.test");
   await coachPage.getByRole("link", { name: /^Jordan Ellis/ }).first().click();
-  await coachPage.getByRole("link", { name: "Dashboard", exact: true }).last().click();
+  await coachPage.getByRole("navigation", { name: "Athlete sections" }).getByRole("link", { name: "Development" }).click();
   await coachPage.getByRole("link", { name: "End-of-block report (so far)" }).click();
   await expect(coachPage).toHaveURL(new RegExp(`/coach/athletes/[^/]+/blocks/${blockId}/report$`));
   await expect(coachPage.getByRole("heading", { name: "Reflections and journal" })).toBeVisible();

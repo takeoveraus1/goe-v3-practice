@@ -1,6 +1,7 @@
 /**
  * The order a plan is set up in, matching the dashboard from top to bottom:
- * Identity & Archetype → Training Block → Player Roadmap → Action Steps.
+ * Identity → Player Development (a training block) → Pathways (the roadmap)
+ * → Action Steps (shown under the roadmap, in Pathways).
  * Each part opens once the one before it is done. Action Steps aren't on the
  * free profile, so they're left out of the guide there.
  */
@@ -25,9 +26,9 @@ export const V3_SETUP_HREF: Record<V3SetupStepKey, string> = { identity: "/profi
 
 export function v3SetupSteps(input: V3SetupInput): V3SetupStep[] {
   const steps: V3SetupStep[] = [
-    { key: "identity", label: "Identity & Archetype", done: Boolean(input.profile?.primaryArchetype) },
-    { key: "block", label: "Training Block", done: input.blockCount > 0 },
-    { key: "roadmap", label: "Player Roadmap", done: Boolean(input.profile?.aimTeam || input.profile?.aimRole) },
+    { key: "identity", label: "Identity", done: Boolean(input.profile?.primaryArchetype) },
+    { key: "block", label: "Player Development", done: input.blockCount > 0 },
+    { key: "roadmap", label: "Pathways", done: Boolean(input.profile?.aimTeam || input.profile?.aimRole) },
   ];
   if (input.includeSteps !== false) steps.push({ key: "steps", label: "Action Steps", done: input.stepCount > 0 });
   return steps;
@@ -62,7 +63,7 @@ export function v3SetupLock(steps: readonly V3SetupStep[], key: V3SetupStepKey):
   return steps.slice(0, i).find((s) => !s.done) ?? null;
 }
 
-/** "Do Identity & Archetype first." */
+/** "Do Identity first." */
 export function v3SetupLockMessage(lock: V3SetupStep): string {
   return `Do ${lock.label} first – the plan is set up in order.`;
 }

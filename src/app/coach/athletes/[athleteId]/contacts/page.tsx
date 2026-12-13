@@ -3,7 +3,7 @@ import { ContactsHome } from "@/components/contacts/contacts-home";
 import { db } from "@/db";
 import { requireCoachOfAthlete } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: "Contacts" };
+export const metadata: Metadata = { title: "Contact Register" };
 
 /** The player's contacts list. The consultant keeps it for players they manage; anyone else's is see-and-download only. */
 export default async function CoachContactsPage({ params, searchParams }: PageProps<"/coach/athletes/[athleteId]/contacts">) {

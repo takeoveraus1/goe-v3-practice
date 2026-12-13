@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { v3NextSetupStep, v3SetupLock, v3SetupSteps } from "./setup";
 
 describe("plan set-up order", () => {
-  it("goes Identity & Archetype, Training Block, Player Roadmap, Action Steps", () => {
+  it("goes Identity, Player Development, Pathways, Action Steps", () => {
     const steps = v3SetupSteps({ profile: null, blockCount: 0, stepCount: 0 });
-    expect(steps.map((s) => s.label)).toEqual(["Identity & Archetype", "Training Block", "Player Roadmap", "Action Steps"]);
+    expect(steps.map((s) => s.label)).toEqual(["Identity", "Player Development", "Pathways", "Action Steps"]);
     expect(steps.every((s) => !s.done)).toBe(true);
     expect(v3NextSetupStep(steps)?.key).toBe("identity");
   });

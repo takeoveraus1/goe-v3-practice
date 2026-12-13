@@ -41,7 +41,7 @@ test("sign-up offers the three plans, and only plans with reminders ask for a mo
 
 test("a free-profile player only gets the profile, not the paid features", async ({ page }) => {
   await login(page, "tom@goe.test");
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "My plan"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Identity", "Development", "Pathways"]);
   await expect(page.getByText("Add your mobile number")).toHaveCount(0);
 
   for (const [path, heading] of [
@@ -77,8 +77,8 @@ test("the coach changes a player's plan and their access follows straight away",
   // New players fill in About me first.
   await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
   await fillAboutMe(page);
-  await expect(page.getByRole("link", { name: "This week" })).toHaveCount(0);
-  await expect(page.locator("main h2", { hasText: "Action Steps" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "This week's sessions" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Most pressing goal and action steps" })).toHaveCount(0);
 
   // The coach sees the plan on the roster and moves Casey to Self-directed.
   await asCoach(browser, async (coach) => {
@@ -90,10 +90,10 @@ test("the coach changes a player's plan and their access follows straight away",
 
   // Casey now has the schedule and check-ins – and is asked for a mobile for reminders.
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "This week", "Check-ins", "Contacts", "My plan"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Identity", "Development", "Pathways", "Contacts", "Check-ins"]);
   await expect(page.getByText("Add your mobile number")).toBeVisible();
-  await expect(page.locator("main h2", { hasText: "Action Steps" })).toBeVisible();
-  await page.getByRole("link", { name: "This week" }).first().click();
+  await expect(page.getByRole("heading", { name: "Most pressing goal and action steps" })).toBeVisible();
+  await page.getByRole("link", { name: "This week's sessions" }).click();
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   await page.getByLabel("Mobile number").fill("0491 570 313");
   await page.getByRole("button", { name: "Save" }).click();

@@ -276,7 +276,7 @@ export async function seedDemoPlans(today: string): Promise<boolean> {
       ["Zero turnovers vs full-court press in 3 straight sessions", daysAgo(5), daysAgo(3)],
       ["Call every ball screen in the Tuesday shell drill", daysAgo(9), daysAgo(7)],
       ["Weekly film with my consultant – 2 good and 2 bad decisions", null, inDays(3)],
-      ["Hit 60/100 in the 5-spot catch-and-shoot test", null, preEnd],
+      ["Hit 60/100 in the 5-spot catch-and-shoot test", null, daysAgo(2)],
       ["Play 30+ minutes in the last pre-season game without fading", null, preEnd],
     ]);
     await goal(jordan, "long_term", "Earn a college roster spot for the 2027 season", "US college or a strong pathway program.", inDays(290), [

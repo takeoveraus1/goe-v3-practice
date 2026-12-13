@@ -147,7 +147,7 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
   const { startDate, endDate } = blockDatesFor(parsed.data.startDate, parsed.data.weeks);
   const user = await authorizeAthleteAccess(athleteId);
   if (!user) return NOT_ALLOWED;
-  // The plan is set up in order: a first block waits for Identity & Archetype.
+  // The plan is set up in order: a first block waits for Identity.
   if (!blockId) {
     const locked = await v3SetupBlocked(athleteId, "block");
     if (locked) return { error: locked };

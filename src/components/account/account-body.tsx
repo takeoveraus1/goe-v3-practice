@@ -30,12 +30,20 @@ export function AccountBody({ user, tier }: { user: SessionUser; tier: Tier | nu
             {tier ? row("Plan", TIER_META[tier].name) : null}
           </dl>
           {user.role === "athlete" ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-              <p className="text-sm text-ink-3">Date of birth, socials, school, team and a parent or guardian.</p>
-              <ButtonLink href="/athlete/about" variant="secondary" size="sm">
-                About me
-              </ButtonLink>
-            </div>
+            <>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <p className="text-sm text-ink-3">Date of birth, socials, school, team and a parent or guardian.</p>
+                <ButtonLink href="/athlete/about" variant="secondary" size="sm">
+                  About me
+                </ButtonLink>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <p className="text-sm text-ink-3">What your plan includes, and the other plans.</p>
+                <ButtonLink href="/athlete/plan" variant="secondary" size="sm">
+                  My plan
+                </ButtonLink>
+              </div>
+            </>
           ) : null}
         </CardBody>
       </Card>

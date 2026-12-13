@@ -1,11 +1,11 @@
 import { CircleCheck } from "lucide-react";
 
 const MESSAGES: Record<string, string> = {
-  profile: "Identity & Archetype saved.",
+  profile: "Identity saved.",
   block: "Training block saved.",
   "block-deleted": "Training block deleted.",
   goals: "Action Steps saved.",
-  roadmap: "Player Roadmap saved.",
+  roadmap: "Pathways saved.",
   added: "Session added to the week.",
   repeated: "Session added – and repeated for the coming weeks.",
   updated: "Session updated.",
@@ -22,7 +22,7 @@ const MESSAGES: Record<string, string> = {
   "contact-saved": "Contact saved.",
   "contact-deleted": "Contact deleted.",
   "contacts-removed": "Done – the contacts from this file are out of the list. The file itself is still here.",
-  "player-added": "Player added. You fill in everything for them – start with Identity & Archetype and a training block.",
+  "player-added": "Player added. You fill in everything for them – start with Identity and a training block.",
 };
 
 /** Confirmation after a save that redirected back to the page. */

@@ -35,7 +35,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
           <PageHeader
             eyebrow={`${V3_VERSION_LABEL} · ${formatLongDate(today)}`}
             title={`Hey ${plan.athlete.name.split(" ")[0]}`}
-            description="Who you are as a player, your training block, where you're heading, and the steps to get there."
+            description="Who you are as a player, how your training is going, where you're heading, and the steps to get there."
           />
           {reminders && !phone ? <MobileNumberPrompt /> : null}
           {call ? <EndOfBlockCallCard call={call} today={today} reportHref={`/athlete/blocks/${call.block.id}/report`} /> : null}

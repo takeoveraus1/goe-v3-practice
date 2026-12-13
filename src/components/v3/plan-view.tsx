@@ -1,4 +1,4 @@
-import { Check, CircleDashed, FileText, Flag, Lock, NotebookPen, Pencil, Plus } from "lucide-react";
+import { CalendarDays, Check, CircleDashed, FileText, Flag, Lock, Pencil, Plus, UserRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -13,10 +13,13 @@ import { V3_SETUP_HREF, v3NextSetupStep, v3PlanSetupSteps, v3SetupLock, type V3S
 import { StepToggle } from "./step-toggle";
 import { TrendLegend, TrendMark } from "./trend";
 import type { Feature } from "@/config/tiers";
+import { SECTION_TITLE } from "@/config/dashboard";
 
 /**
- * The dashboard, top to bottom: Identity & Archetype → Training Block →
- * Player Roadmap → Action Steps. The same for the athlete and their coach.
+ * The dashboard, top to bottom: Identity → Player Development → Pathways
+ * (→ Contact Register, added by PlanBody). The same for the athlete and their
+ * coach. The section list lives in src/config/dashboard.ts, which the menu is
+ * built from too, so the two always match.
  */
 
 const day = (iso: string) => formatDate(iso, { weekday: "short", day: "numeric", month: "short" });
@@ -31,9 +34,10 @@ function EditLink({ href, label = "Edit" }: { href: string; label?: string }) {
   );
 }
 
-function Section({ id, title, description, action, children }: { id: string; title: string; description: string; action?: ReactNode; children: ReactNode }) {
+/** One of the dashboard's main sections. Its id is what the menu jumps to. */
+export function Section({ id, title, description, action, children }: { id: string; title: string; description: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <Card id={id} aria-labelledby={`${id}-title`}>
+    <Card id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24">
       <div className="flex items-start justify-between gap-4 px-5 pt-5">
         <div className="min-w-0">
           <h2 id={`${id}-title`} className="text-lg font-semibold">
@@ -88,7 +92,7 @@ export function CheckInStatusLine({ block, today }: { block: V3BlockView; today:
   );
 }
 
-/** "Do Training Block first", in place of a button for a part that isn't open yet. */
+/** "Do Player Development first", in place of a button for a part that isn't open yet. */
 function LockedNote({ lock, base }: { lock: V3SetupStep; base: string }) {
   return (
     <Link href={`${base}${V3_SETUP_HREF[lock.key]}`} className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink-3 hover:text-ink">
@@ -159,7 +163,7 @@ function IdentitySection({ plan, base, you }: { plan: V3Plan; base: string; you:
   return (
     <Section
       id="identity"
-      title="Identity & Archetype"
+      title={SECTION_TITLE.identity}
       description={you ? "Who you are as a player, and where you're at right now." : "Who the player is, and where they're at right now."}
       action={<EditLink href={`${base}/profile`} />}
     >
@@ -197,6 +201,10 @@ function IdentitySection({ plan, base, you }: { plan: V3Plan; base: string; you:
           Pick an archetype (just a label – no scores) and say where things are at: off-season, lead-up to trials, coming back from injury…
         </Empty>
       )}
+      <Link href={`${base}/about`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
+        <UserRound className="size-4" aria-hidden />
+        About me
+      </Link>
     </Section>
   );
 }
@@ -219,14 +227,12 @@ function TrainingBlockSection({
   today,
   base,
   features,
-  canCheckIn,
   lock,
 }: {
   plan: V3Plan;
   today: string;
   base: string;
   features: ReadonlySet<Feature>;
-  canCheckIn: boolean;
   /** The earlier part to do first, while a first block can't be added yet. */
   lock: V3SetupStep | null;
 }) {
@@ -242,8 +248,14 @@ function TrainingBlockSection({
 
   if (!block) {
     return (
-      <Section id="training-block" title="Training Block" description={`The block's dates and up to ${V3_MAX_CATEGORIES} focus areas, rated each week.`}>
+      <Section id="development" title={SECTION_TITLE.development} description={`The training block: its dates and up to ${V3_MAX_CATEGORIES} focus areas, rated each week.`}>
         <Empty action={lock ? <LockedNote lock={lock} base={base} /> : newBlock}>No training block yet. Set the dates and up to {V3_MAX_CATEGORIES} things to work on.</Empty>
+        {features.has("schedule") ? (
+          <Link href={`${base}/week`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
+            <CalendarDays className="size-4" aria-hidden />
+            This week&apos;s sessions
+          </Link>
+        ) : null}
         {others.length ? <OtherBlocks blocks={others} base={base} showReports={showReports} /> : null}
       </Section>
     );
@@ -251,14 +263,13 @@ function TrainingBlockSection({
 
   const { progress } = block;
   const isCurrent = progress.phase === "current";
-  const status = block.checkInStatus;
   const weeks = Array.from({ length: progress.totalWeeks }, (_, i) => i + 1);
 
   return (
     <Section
-      id="training-block"
-      title="Training Block"
-      description="Each focus area is rated every week: trending up, staying the same, or trending down."
+      id="development"
+      title={SECTION_TITLE.development}
+      description="The training block: each focus area is rated every week – trending up, staying the same, or trending down."
       action={<EditLink href={`${base}/blocks/${block.id}`} />}
     >
       <div className="space-y-5">
@@ -278,11 +289,21 @@ function TrainingBlockSection({
             </span>
           </p>
         </div>
-        {showReports && block.progress.phase !== "upcoming" ? (
-          <Link href={`${base}/blocks/${block.id}/report`} className="-mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
-            <FileText className="size-4" aria-hidden />
-            {isCurrent ? "End-of-block report (so far)" : "End-of-block report"}
-          </Link>
+        {(showReports && block.progress.phase !== "upcoming") || (isCurrent && features.has("schedule")) ? (
+          <div className="-mt-3 flex flex-wrap gap-x-5 gap-y-1">
+            {isCurrent && features.has("schedule") ? (
+              <Link href={`${base}/week`} className="inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
+                <CalendarDays className="size-4" aria-hidden />
+                This week&apos;s sessions
+              </Link>
+            ) : null}
+            {showReports && block.progress.phase !== "upcoming" ? (
+              <Link href={`${base}/blocks/${block.id}/report`} className="inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
+                <FileText className="size-4" aria-hidden />
+                {isCurrent ? "End-of-block report (so far)" : "End-of-block report"}
+              </Link>
+            ) : null}
+          </div>
         ) : null}
 
         {block.categories.length > 0 ? (
@@ -336,33 +357,12 @@ function TrainingBlockSection({
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-3 rounded-xl bg-surface-2/70 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2">
-            <NotebookPen className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
-            <div>
-              {features.has("check_ins") ? (
-                <CheckInStatusLine block={block} today={today} />
-              ) : (
-                <p className="text-sm text-ink-2">
-                  Weekly check-ins are part of the Self-directed and GOE Directed plans.{" "}
-                  <Link href="/athlete/plan" className="font-medium text-practice hover:underline">
-                    See plans
-                  </Link>
-                </p>
-              )}
-              {block.nextReview ? (
-                <p className="mt-1 text-xs text-ink-3">
-                  Next review: <span className="text-ink-2">{block.nextReview.label}</span> · {day(block.nextReview.date)} ({relativeDay(block.nextReview.date, today)})
-                </p>
-              ) : null}
-            </div>
-          </div>
-          {canCheckIn && isCurrent && features.has("check_ins") ? (
-            <ButtonLink href={`${base}/check-ins/new`} size="sm" variant={status.kind === "open" ? "primary" : "secondary"} className="shrink-0">
-              {status.kind === "open" ? `Check in for week ${status.week}` : "Open check-in"}
-            </ButtonLink>
-          ) : null}
-        </div>
+        {/* Check-ins are done from the Check-ins tab, not here. */}
+        {block.nextReview ? (
+          <p className="text-xs text-ink-3">
+            Next review: <span className="text-ink-2">{block.nextReview.label}</span> · {day(block.nextReview.date)} ({relativeDay(block.nextReview.date, today)})
+          </p>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           {others.length ? <OtherBlocks blocks={others} base={base} showReports={showReports} /> : <p className="text-xs text-ink-3">No other blocks yet.</p>}
@@ -402,18 +402,33 @@ function OtherBlocks({ blocks, base, showReports }: { blocks: V3BlockView[]; bas
   );
 }
 
-function RoadmapSection({ plan, today, base, you, lock }: { plan: V3Plan; today: string; base: string; you: boolean; lock: V3SetupStep | null }) {
+function PathwaysSection({
+  plan,
+  today,
+  base,
+  you,
+  lock,
+  steps,
+}: {
+  plan: V3Plan;
+  today: string;
+  base: string;
+  you: boolean;
+  lock: V3SetupStep | null;
+  /** The most pressing goal and its action steps, under the roadmap. */
+  steps: ReactNode;
+}) {
   const p = plan.profile;
   const hasAim = Boolean(p?.aimTeam || p?.aimRole);
   const milestones = plan.milestones;
   return (
     <Section
-      id="roadmap"
-      title="Player Roadmap"
+      id="pathways"
+      title={SECTION_TITLE.pathways}
       description={
         you
-          ? "Where you're aiming to be in about three years: which team, and what role in that team."
-          : "Where the player is aiming to be in about three years: which team, and what role in that team."
+          ? "Where you're aiming to be in about three years – which team, and what role in that team – and the road to get there."
+          : "Where the player is aiming to be in about three years – which team, and what role in that team – and the road to get there."
       }
       action={lock ? null : <EditLink href={`${base}/roadmap`} />}
     >
@@ -467,6 +482,7 @@ function RoadmapSection({ plan, today, base, you, lock }: { plan: V3Plan; today:
             : "Which team is the player aiming for in about three years, and what role in that team?"}
         </Empty>
       )}
+      {steps}
     </Section>
   );
 }
@@ -543,7 +559,8 @@ function GoalSteps({ horizon, goal, today }: { horizon: (typeof V3_GOAL_HORIZONS
   );
 }
 
-function ActionStepsSection({
+/** Under the roadmap: the most pressing goal, and the action steps to get there. */
+function PressingGoal({
   plan,
   today,
   base,
@@ -556,31 +573,30 @@ function ActionStepsSection({
   inPlan: boolean;
   lock: V3SetupStep | null;
 }) {
-  const hasAny = V3_GOAL_HORIZONS.some((h) => plan.goals[h.key]);
+  const pressing = V3_GOAL_HORIZONS[0];
+  const goal = plan.goals[pressing.key];
   return (
-    <Section
-      id="action-steps"
-      title="Action Steps"
-      description="What has to happen, step by step. Tick each step off when it's done."
-      action={lock ? null : <EditLink href={`${base}/goals`} />}
-    >
+    <div className="mt-5 border-t border-line pt-5">
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-semibold">Most pressing goal and action steps</h3>
+          <p className="mt-0.5 text-sm text-ink-3">What has to happen, step by step. Tick each step off when it&apos;s done.</p>
+        </div>
+        {lock || !goal ? null : <EditLink href={`${base}/goals`} />}
+      </div>
       {inPlan ? null : (
         <p className="mb-3 text-xs text-ink-3">
           Not part of the free profile – the player can&apos;t see these. They&apos;ll show up for them if they move to a paid plan.
         </p>
       )}
-      {hasAny ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {V3_GOAL_HORIZONS.map((h) => (
-            <GoalSteps key={h.key} horizon={h} goal={plan.goals[h.key]} today={today} />
-          ))}
-        </div>
+      {goal ? (
+        <GoalSteps horizon={pressing} goal={goal} today={today} />
       ) : (
         <Empty action={lock ? <LockedNote lock={lock} base={base} /> : <ButtonLink href={`${base}/goals`} size="sm">Add action steps</ButtonLink>}>
-          Set the most pressing goal (and a longer-term one if you like), then break each into steps.
+          Set the most pressing goal, then break it into steps.
         </Empty>
       )}
-    </Section>
+    </div>
   );
 }
 
@@ -590,7 +606,6 @@ export function PlanView({
   base,
   viewerRole,
   features,
-  canCheckIn = viewerRole === "athlete",
   stepsInPlan = true,
 }: {
   plan: V3Plan;
@@ -598,8 +613,6 @@ export function PlanView({
   base: string;
   viewerRole: Role;
   features: ReadonlySet<Feature>;
-  /** Players check in for themselves; a consultant does it for the players they manage. */
-  canCheckIn?: boolean;
   /** False when the player's own plan has no action steps (the free profile). */
   stepsInPlan?: boolean;
 }) {
@@ -609,11 +622,19 @@ export function PlanView({
     <div className="space-y-4">
       <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} />
-      <TrainingBlockSection plan={plan} today={today} base={base} features={features} canCheckIn={canCheckIn} lock={v3SetupLock(steps, "block")} />
-      <RoadmapSection plan={plan} today={today} base={base} you={viewerRole === "athlete"} lock={v3SetupLock(steps, "roadmap")} />
-      {features.has("action_steps") ? (
-        <ActionStepsSection plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} />
-      ) : null}
+      <TrainingBlockSection plan={plan} today={today} base={base} features={features} lock={v3SetupLock(steps, "block")} />
+      <PathwaysSection
+        plan={plan}
+        today={today}
+        base={base}
+        you={viewerRole === "athlete"}
+        lock={v3SetupLock(steps, "roadmap")}
+        steps={
+          features.has("action_steps") ? (
+            <PressingGoal plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} />
+          ) : null
+        }
+      />
     </div>
   );
 }

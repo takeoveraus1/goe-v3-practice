@@ -19,7 +19,11 @@ import { DeleteBlockButton } from "./forms/delete-block-button";
 import { V3GoalsForm, type V3GoalDefaults } from "./forms/goals-form";
 import { V3ProfileForm } from "./forms/profile-form";
 import { V3RoadmapForm } from "./forms/roadmap-form";
-import { CheckInStatusLine, PlanView } from "./plan-view";
+import { CheckInStatusLine, PlanView, Section } from "./plan-view";
+import { ContactsHome } from "@/components/contacts/contacts-home";
+import { SECTION_TITLE } from "@/config/dashboard";
+import { db } from "@/db";
+import { showsContactRegister } from "@/lib/contacts-data";
 import { SavedNotice } from "./saved-notice";
 import { getAthleteTier, viewerFeatures } from "@/lib/tiers";
 import { hasFeature } from "@/config/tiers";
@@ -76,17 +80,63 @@ export async function PlanBody({
     isManagedPlayer(athleteId),
     getAthleteTier(athleteId),
   ]);
-  // Players check in for themselves; a consultant does it for the players they manage.
-  const canCheckIn = viewerRole === "athlete" || managed;
   // The free profile has no action steps. Its consultant can still see them, with a note.
   const stepsInPlan = managed || hasFeature(tier, "action_steps");
   return (
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
-      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} canCheckIn={canCheckIn} stepsInPlan={stepsInPlan} />
+      <PlanView plan={loaded.plan} today={loaded.today} base={base} viewerRole={viewerRole} features={features} stepsInPlan={stepsInPlan} />
+      <ContactRegisterSection athleteId={athleteId} base={base} viewerRole={viewerRole} managed={managed} included={hasFeature(tier, "contacts")} />
       {footer}
     </>
+  );
+}
+
+/**
+ * The dashboard's last section: the player's contacts list. Players see it
+ * when their plan has it, or when they kept a list from before; a consultant
+ * always sees it, and keeps it for the players they manage.
+ */
+async function ContactRegisterSection({
+  athleteId,
+  base,
+  viewerRole,
+  managed,
+  included,
+}: {
+  athleteId: string;
+  base: string;
+  viewerRole: Role;
+  managed: boolean;
+  included: boolean;
+}) {
+  const you = viewerRole === "athlete";
+  if (you && !(await showsContactRegister(athleteId, included))) return null;
+  const player = await db.query.users.findFirst({ columns: { name: true }, where: (u, { eq }) => eq(u.id, athleteId) });
+  return (
+    <Section
+      id="contacts"
+      title={SECTION_TITLE.contacts}
+      description={
+        you
+          ? "Your list of coaches, scouts, recruiters and trainers. Add to it, keep it up to date, and note when you were last in touch. Your consultant can see it too."
+          : managed
+            ? "Their list of coaches, scouts, recruiters and trainers. Add people, keep it up to date, and note when they were last in touch."
+            : "The player's list of coaches, scouts, recruiters and trainers. They keep it themselves – you can see it and download it."
+      }
+    >
+      <ContactsHome
+        athleteId={athleteId}
+        base={`${base}/contacts`}
+        canEdit={you ? included : managed}
+        locked={you && !included}
+        forConsultant={!you}
+        playerName={player?.name ?? "This player"}
+        params={{}}
+        embedded
+      />
+    </Section>
   );
 }
 
@@ -94,7 +144,7 @@ export async function ProfileEditBody({ athleteId, base }: BodyProps) {
   const { plan } = await loadPlan(athleteId);
   return (
     <>
-      <EditHeader base={base} title="Identity & Archetype" description="An archetype is just a label here – there's no scoring behind it. Add where things are at right now." />
+      <EditHeader base={base} title="Identity" description="An archetype is just a label here – there's no scoring behind it. Add where things are at right now." />
       <V3ProfileForm
         athleteId={athleteId}
         cancelHref={base}
@@ -156,11 +206,11 @@ export async function GoalsEditBody({ athleteId, base }: BodyProps) {
 
 export async function RoadmapEditBody({ athleteId, base }: BodyProps) {
   const { plan, today } = await loadPlan(athleteId);
-  const locked = setupLocked(plan, "roadmap", base, "Player Roadmap");
+  const locked = setupLocked(plan, "roadmap", base, "Pathways");
   if (locked) return locked;
   return (
     <>
-      <EditHeader base={base} title="Player Roadmap" description="Where you're aiming to be in about three years – which team, and what role in that team – and the milestones on the way." />
+      <EditHeader base={base} title="Pathways" description="Where you're aiming to be in about three years – which team, and what role in that team – and the milestones on the way." />
       <V3RoadmapForm
         athleteId={athleteId}
         cancelHref={base}
@@ -195,7 +245,7 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
     );
   }
 
-  const locked = setupLocked(plan, "block", base, "Training Block");
+  const locked = setupLocked(plan, "block", base, "Player Development");
   if (locked) return locked;
 
   // A new block starts the Monday after the last one finishes (or this week's Monday), and runs four weeks.

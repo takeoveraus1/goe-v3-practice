@@ -8,7 +8,7 @@ import { requireAthlete } from "@/lib/auth/dal";
 import { listContactFiles, listContacts } from "@/lib/contacts-data";
 import { getAthleteTier } from "@/lib/tiers";
 
-export const metadata: Metadata = { title: "My contacts" };
+export const metadata: Metadata = { title: "Contact Register" };
 
 /** The player's contacts list (Self-directed and GOE Directed). */
 export default async function MyContactsPage({ searchParams }: PageProps<"/athlete/contacts">) {
@@ -24,7 +24,7 @@ export default async function MyContactsPage({ searchParams }: PageProps<"/athle
     <div className="max-w-5xl">
       <PageHeader
         eyebrow={V3_VERSION_LABEL}
-        title="My contacts"
+        title="Contact Register"
         description="Your list of coaches, scouts, recruiters and trainers. Add to it, keep it up to date, and note when you were last in touch. Your consultant can see it too."
       />
       <ContactsHome athleteId={user.id} base="/athlete/contacts" canEdit={included} locked={!included} forConsultant={false} playerName={user.name} params={params} />

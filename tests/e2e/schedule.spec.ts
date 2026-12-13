@@ -21,7 +21,7 @@ function mondayOf(iso: string): string {
 
 test("a player adds a session, logs hours and a journal, then edits and deletes it @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
-  await page.getByRole("link", { name: "This week" }).first().click();
+  await page.getByRole("link", { name: "This week's sessions" }).click();
   await expect(page).toHaveURL(/\/athlete\/week$/);
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   // Monday to Sunday, with the hours table for the current block.
@@ -148,7 +148,7 @@ test("the reminder job needs its secret, and never emails demo accounts", async 
 test("a coach sees a player's schedule and logs, read-only", async ({ page }) => {
   await login(page, "coach@goe.test");
   await page.getByRole("link", { name: /^Mia Chen/ }).first().click();
-  await page.getByRole("link", { name: "Schedule", exact: true }).click();
+  await page.getByRole("link", { name: "This week's sessions" }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/]+\/week$/);
   await expect(page.getByRole("link", { name: "Add session" })).toHaveCount(0);
 

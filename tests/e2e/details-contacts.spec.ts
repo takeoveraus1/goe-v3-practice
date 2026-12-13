@@ -32,7 +32,7 @@ test("a player keeps their details in About me, and their consultant can see the
 
   await asCoach(browser, async (coach) => {
     await coach.getByRole("link", { name: /Jordan Ellis/ }).last().click();
-    await coach.getByRole("link", { name: "About", exact: true }).click();
+    await coach.getByRole("link", { name: "About me", exact: true }).click();
     await expect(coach.getByText("The player adds and updates these themselves.")).toBeVisible();
     await expect(coach.getByText("190 cm")).toBeVisible();
     await expect(coach.getByText("PG / SG")).toBeVisible();
@@ -46,8 +46,9 @@ test("a player keeps their details in About me, and their consultant can see the
 
 test("a player turns an uploaded spreadsheet into a contacts list they can edit and add to @mobile", async ({ page, browser }) => {
   await login(page, "mia@goe.test");
-  await page.getByRole("link", { name: "Contacts" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "My contacts" })).toBeVisible();
+  await page.getByRole("link", { name: "Contacts" }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/athlete#contacts$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Contact Register" })).toBeVisible();
   await expect(page.getByText("Start the contacts list")).toBeVisible();
   await page.getByRole("link", { name: "Import from a file" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Import from a file" })).toBeVisible();
@@ -322,7 +323,7 @@ test("a consultant fills in the details and contacts for a player they manage", 
   await page.getByRole("button", { name: "Add player" }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/?]+\?saved=player-added$/);
 
-  await page.getByRole("link", { name: "About", exact: true }).click();
+  await page.getByRole("link", { name: "About me", exact: true }).click();
   await page.getByLabel("Date of birth").fill("2010-01-15");
   await page.getByLabel("Where they're based").fill("Penrith, NSW");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -348,7 +349,7 @@ test("a consultant fills in the details and contacts for a player they manage", 
   await expect(page.getByText("3 contacts", { exact: true })).toBeVisible();
 
   // Tidy up: removing the player removes their details, contacts and files too.
-  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("navigation", { name: "Athlete sections" }).getByRole("link", { name: "Identity" }).click();
   await page.getByLabel(`I understand ${name} and everything in their plan will be deleted for good.`).check();
   await page.getByRole("button", { name: "Remove player" }).click();
   await expect(page.getByText("Player removed.")).toBeVisible();

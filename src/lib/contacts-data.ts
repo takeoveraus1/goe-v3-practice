@@ -1,5 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { cache } from "react";
 import { IMPORT_LIMITS, PREVIEW_VERSION, type FilePreview, type PreviewSheet } from "@/config/files";
 import { db } from "@/db";
 import { playerContacts, playerFiles } from "@/db/schema";
@@ -113,3 +114,16 @@ export async function contactsPerFile(athleteId: string): Promise<Map<string, nu
     .groupBy(playerContacts.sourceFileId);
   return new Map(rows.map((r) => [r.fileId as string, r.n]));
 }
+
+/**
+ * Whether the player sees the Contact Register (on the dashboard and in the
+ * menu): on a plan that includes it, or with a list or files kept from before.
+ */
+export const showsContactRegister = cache(async (athleteId: string, included: boolean): Promise<boolean> => {
+  if (included) return true;
+  const [contact, file] = await Promise.all([
+    db.select({ id: playerContacts.id }).from(playerContacts).where(eq(playerContacts.athleteId, athleteId)).limit(1),
+    db.select({ id: playerFiles.id }).from(playerFiles).where(eq(playerFiles.athleteId, athleteId)).limit(1),
+  ]);
+  return contact.length > 0 || file.length > 0;
+});

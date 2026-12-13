@@ -22,8 +22,10 @@ test("athletes and coaches land on their own dashboards and can't cross over", a
   await login(page, "jordan@goe.test");
   await expect(page).toHaveURL(/\/athlete$/);
   await expect(page.getByRole("heading", { name: "Hey Jordan" })).toBeVisible();
-  // Menu order: Dashboard, This week, Check-ins, My plan (Jordan is on GOE Directed).
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "This week", "Check-ins", "Contacts", "My plan"]);
+  // The menu matches the dashboard's sections, then Check-ins (Jordan is on GOE Directed). My plan sits by the account.
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Identity", "Development", "Pathways", "Contacts", "Check-ins"]);
+  await page.getByRole("link", { name: "My plan" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: "My plan" })).toBeVisible();
   await page.goto("/coach");
   await expect(page).toHaveURL(/\/athlete$/);
 
