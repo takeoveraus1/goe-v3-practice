@@ -14,7 +14,6 @@ import {
   type V3ReviewPoint,
 } from "@/db/schema";
 import { v3BlockProgress, v3CheckInStatus, v3MissedWeeks, type V3BlockProgress, type V3CheckInStatus } from "./blocks";
-import { coachSetsUpInAnyOrder } from "./setup-order";
 
 /** Everything V3 shows about one athlete, assembled for a given "today". */
 
@@ -67,8 +66,6 @@ export interface V3GoalView {
 export interface V3Plan {
   athlete: { id: string; name: string; email: string };
   coach: { id: string; name: string } | null;
-  /** The player's consultant lets their plan be filled in in any order (no set-up locks). */
-  setupAnyOrder: boolean;
   profile: {
     primaryArchetype: string | null;
     secondaryArchetype: string | null;
@@ -114,10 +111,9 @@ export async function getV3Plan(athleteId: string, today: string): Promise<V3Pla
     db.query.v3Milestones.findMany({ where: eq(v3Milestones.athleteId, athleteId), orderBy: [asc(v3Milestones.date)] }),
   ]);
 
-  const coachRow = link?.coachId
-    ? ((await db.query.users.findFirst({ columns: { id: true, name: true, email: true }, where: eq(users.id, link.coachId) })) ?? null)
+  const coach = link?.coachId
+    ? ((await db.query.users.findFirst({ columns: { id: true, name: true }, where: eq(users.id, link.coachId) })) ?? null)
     : null;
-  const coach = coachRow ? { id: coachRow.id, name: coachRow.name } : null;
 
   const blocks: V3BlockView[] = blockRows.map((block) => {
     const progress = v3BlockProgress(block, today);
@@ -176,7 +172,6 @@ export async function getV3Plan(athleteId: string, today: string): Promise<V3Pla
   return {
     athlete: { id: athlete.id, name: athlete.name, email: athlete.email },
     coach,
-    setupAnyOrder: coachSetsUpInAnyOrder(coachRow?.email),
     profile: profileView,
     blocks,
     currentBlock: blocks.find((b) => b.progress.phase === "current") ?? null,

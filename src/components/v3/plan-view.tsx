@@ -175,11 +175,9 @@ function GettingStarted({ steps, base, you }: { steps: V3SetupStep[]; base: stri
   if (!next) return null;
   return (
     <Card className="border-practice-line p-5">
-      <h2 className="font-semibold">{steps[0]?.anyOrder ? "Set up the plan" : "Set up the plan in this order"}</h2>
+      <h2 className="font-semibold">Set up the plan in this order</h2>
       <p className="mt-1 text-sm text-ink-3">
-        {steps[0]?.anyOrder
-          ? "They match the pages in the menu. Fill them in, in any order you like."
-          : "Each part opens once the one before it is done. They match the pages in the menu, in order."}
+        Each part opens once the one before it is done. They match the pages in the menu, in order.
         {you ? " Your consultant fills in Pathways with you." : ""}
       </p>
       <ol className={cn("mt-4 grid gap-2 sm:grid-cols-2", steps.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>

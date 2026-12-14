@@ -55,11 +55,4 @@ describe("plan set-up order", () => {
     expect(v3SetupLock(steps, "steps")).toBeNull();
     expect(v3SetupLock(steps, "block")?.key).toBe("identity");
   });
-
-  it("has no locks when the player's consultant sets plans up in any order", () => {
-    const fresh = v3SetupSteps({ profile: null, blockCount: 0, stepCount: 0, anyOrder: true });
-    for (const key of ["identity", "block", "roadmap", "steps"] as const) expect(v3SetupLock(fresh, key)).toBeNull();
-    // The guide still suggests where to start.
-    expect(v3NextSetupStep(fresh)?.key).toBe("identity");
-  });
 });

@@ -79,7 +79,6 @@ What happens on each deploy:
 - **Demo mode is on by default**, which puts one-click demo logins on the login page. Set the environment variable `DEMO_MODE=false` in Vercel (and remove the demo accounts) before real athletes use it.
 - Logins are signed with `SESSION_SECRET` if it's set, otherwise with a key derived from the database token. Setting `SESSION_SECRET` later signs everyone out once.
 - Pushing to the main branch redeploys automatically.
-- **Set-up order:** a new plan is filled in one part at a time (Identity, then Player Development, then Pathways, then Action Steps). To let one consultant's players fill theirs in in any order, add `SETUP_ANY_ORDER_COACHES` in Vercel → Settings → Environment Variables, set to that consultant's login email (several can be separated by commas), then redeploy.
 
 ## Session reminders (email and text)
 
