@@ -249,7 +249,7 @@ export async function saveV3Block(_prev: FormState, formData: FormData): Promise
   });
 
   revalidateV3();
-  redirect(`${v3PlanPath(user, athleteId)}?saved=block`);
+  redirect(`${v3PlanPath(user, athleteId, "/development")}?saved=block`);
 }
 
 export async function deleteV3Block(formData: FormData): Promise<void> {
@@ -271,7 +271,7 @@ export async function deleteV3Block(formData: FormData): Promise<void> {
     });
   }
   revalidateV3();
-  redirect(`${v3PlanPath(user, athleteId)}?saved=block-deleted`);
+  redirect(`${v3PlanPath(user, athleteId, "/development")}?saved=block-deleted`);
 }
 
 // ── Goals & action steps ────────────────────────────────────────────────────
@@ -334,7 +334,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
       if (goal.steps.length) {
         await tx.insert(v3GoalSteps).values(
           goal.steps.map((s, position) => {
-            // Ticks are tracked on the dashboard; editing the list keeps each step's tick.
+            // Ticks are tracked on the Pathways page; editing the list keeps each step's tick.
             const before = existing?.steps.find((p) => p.id === s.values.id);
             return { goalId: goalId!, position, text: s.values.text, dueDate: s.values.due || null, doneAt: before?.doneAt ?? null };
           }),
@@ -344,7 +344,7 @@ export async function saveV3Goals(_prev: FormState, formData: FormData): Promise
   });
 
   revalidateV3();
-  redirect(`${v3PlanPath(user, athleteId)}?saved=goals`);
+  redirect(`${v3PlanPath(user, athleteId, "/pathways")}?saved=goals`);
 }
 
 /** Tick an action step off (or back on) straight from the plan. */
@@ -410,7 +410,7 @@ export async function saveV3Roadmap(_prev: FormState, formData: FormData): Promi
   });
 
   revalidateV3();
-  redirect(`${v3PlanPath(user, athleteId)}?saved=roadmap`);
+  redirect(`${v3PlanPath(user, athleteId, "/pathways")}?saved=roadmap`);
 }
 
 // ── Weekly check-in ─────────────────────────────────────────────────────────

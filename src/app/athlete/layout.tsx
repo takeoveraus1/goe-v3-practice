@@ -1,4 +1,4 @@
-import { BookUser, NotebookPen, Route, TrendingUp, UserRound } from "lucide-react";
+import { BookUser, LayoutDashboard, NotebookPen, Route, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { eq } from "drizzle-orm";
 import { reportTimeZone } from "@/app/actions/reminders";
@@ -6,7 +6,7 @@ import type { NavItem } from "@/components/shell/nav-link";
 import { SaveTimeZone } from "@/components/time-zone-reporter";
 import { V3Shell } from "@/components/v3/v3-shell";
 import { getPhotoUrl } from "@/lib/photo-data";
-import { DASHBOARD_SECTIONS, SECTION_PAGES, type DashboardSectionId } from "@/config/dashboard";
+import { PLAYER_PAGES, type PlayerPageId } from "@/config/dashboard";
 import { hasFeature, type Tier } from "@/config/tiers";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -15,24 +15,25 @@ import { aboutMeIncomplete } from "@/lib/about-me-gate";
 import { showsContactRegister } from "@/lib/contacts-data";
 import { getAthleteTier } from "@/lib/tiers";
 
-const SECTION_ICON: Record<DashboardSectionId, ReactNode> = {
-  identity: <UserRound aria-hidden />,
+const PAGE_ICON: Record<PlayerPageId, ReactNode> = {
+  dashboard: <LayoutDashboard aria-hidden />,
   development: <TrendingUp aria-hidden />,
   pathways: <Route aria-hidden />,
   contacts: <BookUser aria-hidden />,
 };
 
 /**
- * The player's menu: one item per dashboard section (jumping to it), plus
- * Check-ins on plans that have them. Matches the dashboard one to one.
+ * The player's menu: one item per page (Dashboard, Development, Pathways,
+ * Contacts), plus Check-ins on plans that have them.
  */
 function navFor(tier: Tier, contacts: boolean): NavItem[] {
   return [
-    ...DASHBOARD_SECTIONS.filter((s) => s.id !== "contacts" || contacts).map((s) => ({
-      href: `/athlete#${s.id}`,
-      label: s.navLabel,
-      icon: SECTION_ICON[s.id],
-      alsoMatches: SECTION_PAGES[s.id].map((p) => `/athlete${p}`),
+    ...PLAYER_PAGES.filter((p) => p.id !== "contacts" || contacts).map((p) => ({
+      href: `/athlete${p.path}`,
+      label: p.navLabel,
+      icon: PAGE_ICON[p.id],
+      exact: p.path === "",
+      alsoMatches: p.matches.map((m) => `/athlete${m}`),
     })),
     ...(hasFeature(tier, "check_ins") ? [{ href: "/athlete/check-ins", label: "Check-ins", icon: <NotebookPen aria-hidden /> }] : []),
   ];

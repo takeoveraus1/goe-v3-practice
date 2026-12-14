@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { RemoveManagedPlayer } from "@/components/coach/remove-managed-player";
-import { PlanBody } from "@/components/v3/pages";
+import { DashboardBody } from "@/components/v3/pages";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireCoachOfAthlete } from "@/lib/auth/dal";
@@ -17,7 +17,7 @@ export default async function Page({ params, searchParams }: PageProps<"/coach/a
     ? (await db.query.users.findFirst({ columns: { name: true }, where: eq(users.id, athleteId) }))?.name
     : undefined;
   return (
-    <PlanBody
+    <DashboardBody
       athleteId={athleteId}
       base={`/coach/athletes/${athleteId}`}
       viewerRole="coach"

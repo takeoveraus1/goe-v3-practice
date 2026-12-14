@@ -20,7 +20,7 @@ const emptyRow = (): MilestoneRow => ({ key: rowKey(), date: "", title: "", deta
 /**
  * Pathways, filled in by the consultant: where the player is aiming to be in
  * ~3 years (team and role), and the stages of the next 6–12 months that get
- * them there – shown on the dashboard as a flowchart.
+ * them there – shown on the Pathways page as a flowchart.
  */
 export function V3RoadmapForm({
   athleteId,
@@ -69,7 +69,7 @@ export function V3RoadmapForm({
       </Section>
       <Section
         title="The road there – the next 6–12 months"
-        description="Each stage, in date order: what they're preparing for, tournaments, teams to play for or try out for. Tick the stage the most pressing goal is about – it's highlighted on the dashboard, with the action steps under it."
+        description="Each stage, in date order: what they're preparing for, tournaments, teams to play for or try out for. Tick the stage the most pressing goal is about – it's highlighted on the Pathways page, with the action steps under it."
       >
         <div className="space-y-3">
           {rows.map((m, i) => (

@@ -22,3 +22,8 @@ export async function fillAboutMe(page: Page) {
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page).toHaveURL(/\/athlete\?saved=details$/);
 }
+
+/** Opens one of the player's pages from the menu: the sidebar, or the bottom bar on phones. */
+export async function openFromMenu(page: Page, label: "Dashboard" | "Development" | "Pathways" | "Contacts" | "Check-ins") {
+  await page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name: label, exact: true }).click();
+}

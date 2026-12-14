@@ -226,7 +226,7 @@ export default async function V3CoachHome({ searchParams }: PageProps<"/coach">)
             const secondary = v3ArchetypeName(plan.profile?.secondaryArchetype);
             const tier = tierOf.get(plan.athlete.id) ?? "free";
             const status = hasFeature(tier, "check_ins") ? checkInLabel(plan, today) : { text: "No weekly check-ins on this plan", warn: false };
-            // The steps the player sees on their dashboard: the most pressing goal's.
+            // The steps the player sees on their Pathways page: the most pressing goal's.
             const steps = plan.goals.pressing?.steps ?? [];
             const stepsDone = steps.filter((s) => s.doneAt).length;
             const aim = [plan.profile?.aimRole, plan.profile?.aimTeam].filter(Boolean).join(", ");

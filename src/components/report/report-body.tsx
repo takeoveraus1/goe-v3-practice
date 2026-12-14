@@ -23,5 +23,5 @@ export async function ReportBody({
   if ((await blockOwner(blockId)) !== athleteId) notFound();
   const report = await getBlockReport(blockId, await viewerNow(), await viewerTimeZone());
   if (!report) notFound();
-  return <BlockReportView report={report} backHref={base} pdfHref={`/api/reports/${blockId}`} note={note} footer={footer} viewer={viewer} />;
+  return <BlockReportView report={report} backHref={`${base}/development`} pdfHref={`/api/reports/${blockId}`} note={note} footer={footer} viewer={viewer} />;
 }

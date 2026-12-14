@@ -82,8 +82,8 @@ test("a player keeps their details and photo in About me, and they show on the p
 test("a player turns an uploaded spreadsheet into a contacts list they can edit and add to @mobile", async ({ page, browser }) => {
   await login(page, "mia@goe.test");
   await page.getByRole("link", { name: "Contacts" }).filter({ visible: true }).first().click();
-  await expect(page).toHaveURL(/\/athlete#contacts$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Contact Register" })).toBeVisible();
+  await expect(page).toHaveURL(/\/athlete\/contacts$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Contact Register" })).toBeVisible();
   await expect(page.getByText("Start the contacts list")).toBeVisible();
   await page.getByRole("link", { name: "Import from a file" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Import from a file" })).toBeVisible();
@@ -392,7 +392,7 @@ test("a consultant fills in the details and contacts for a player they manage", 
   await expect(page.getByText("3 contacts", { exact: true })).toBeVisible();
 
   // Tidy up: removing the player removes their details, contacts and files too.
-  await page.getByRole("navigation", { name: "Athlete sections" }).getByRole("link", { name: "Identity" }).click();
+  await page.getByRole("navigation", { name: "Athlete sections" }).getByRole("link", { name: "Dashboard" }).click();
   await page.getByLabel(`I understand ${name} and everything in their plan will be deleted for good.`).check();
   await page.getByRole("button", { name: "Remove player" }).click();
   await expect(page.getByText("Player removed.")).toBeVisible();

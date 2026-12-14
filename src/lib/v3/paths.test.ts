@@ -6,4 +6,9 @@ describe("v3PlanPath", () => {
     expect(v3PlanPath({ role: "athlete" }, "a1")).toBe("/athlete");
     expect(v3PlanPath({ role: "coach" }, "a1")).toBe("/coach/athletes/a1");
   });
+
+  it("can point at one of the plan's pages", () => {
+    expect(v3PlanPath({ role: "athlete" }, "a1", "/pathways")).toBe("/athlete/pathways");
+    expect(v3PlanPath({ role: "coach" }, "a1", "/development")).toBe("/coach/athletes/a1/development");
+  });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openFromMenu } from "./helpers";
 
 /** Weekly schedule, session logging and post-session reminders. */
 
@@ -19,8 +19,9 @@ function mondayOf(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-test("the dashboard has a table for each week of the block, and a session opens for feedback @mobile", async ({ page }) => {
+test("Player Development has a table for each week of the block, and a session opens for feedback @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await openFromMenu(page, "Development");
   const dev = page.locator("#development");
   await expect(dev.getByRole("heading", { name: "Week by week" })).toBeVisible();
   // Jordan's block runs four weeks, Monday to Sunday. Only this week starts open.
@@ -47,6 +48,7 @@ test("the dashboard has a table for each week of the block, and a session opens 
 
 test("a player adds a session, logs hours and a journal, then edits and deletes it @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await openFromMenu(page, "Development");
   await page.locator("details[open]").getByRole("link", { name: "Open the week planner" }).click();
   await expect(page).toHaveURL(/\/athlete\/week$/);
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
@@ -174,6 +176,7 @@ test("the reminder job needs its secret, and never emails demo accounts", async 
 test("a coach sees a player's schedule and logs, read-only", async ({ page }) => {
   await login(page, "coach@goe.test");
   await page.getByRole("link", { name: /^Mia Chen/ }).first().click();
+  await page.getByRole("navigation", { name: "Athlete sections" }).getByRole("link", { name: "Development" }).click();
   await page.locator("details[open]").getByRole("link", { name: "Open the week planner" }).click();
   await expect(page).toHaveURL(/\/coach\/athletes\/[^/]+\/week$/);
   await expect(page.getByRole("link", { name: "Add session" })).toHaveCount(0);

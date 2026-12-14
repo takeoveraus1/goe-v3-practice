@@ -87,7 +87,7 @@ export function BlockReportView({
       <div>
         <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink">
           <ChevronLeft className="size-4" aria-hidden />
-          Back to the dashboard
+          Back to Player Development
         </Link>
         <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">

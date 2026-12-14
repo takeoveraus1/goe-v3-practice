@@ -48,7 +48,6 @@ export async function ContactsHome({
   forConsultant,
   playerName,
   params,
-  embedded = false,
 }: {
   athleteId: string;
   /** Where the list lives: contacts open at `${base}/${id}`. */
@@ -60,12 +59,9 @@ export async function ContactsHome({
   forConsultant: boolean;
   playerName: string;
   params: Params;
-  /** Shown inside the dashboard's Contact Register section, which is already a card. */
-  embedded?: boolean;
 }) {
   const [contacts, files] = await Promise.all([listContacts(athleteId), listContactFiles(athleteId)]);
   const first = playerName.split(" ")[0];
-  const Box = embedded ? "div" : Card;
   return (
     <div>
       <SavedNotice saved={params.saved} />
@@ -93,7 +89,7 @@ export async function ContactsHome({
       </div>
 
       {locked ? (
-        <Box className={embedded ? "mb-4 flex items-start gap-3 rounded-xl bg-surface-2/70 p-4" : "mb-4 flex items-start gap-3 p-5"}>
+        <Card className="mb-4 flex items-start gap-3 p-5">
           <Lock className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
           <p className="text-sm text-ink-2">
             Your plan doesn&apos;t include the contacts list any more, so you can&apos;t add to it or change it. You can still see it, download it, or delete things.{" "}
@@ -101,10 +97,10 @@ export async function ContactsHome({
               See plans
             </Link>
           </p>
-        </Box>
+        </Card>
       ) : null}
 
-      <Box className={embedded ? undefined : "p-4 sm:p-5"}>
+      <Card className="p-4 sm:p-5">
         {contacts.length ? (
           <ContactList contacts={contacts} base={base} />
         ) : (
@@ -131,7 +127,7 @@ export async function ContactsHome({
               : `${first} hasn't added anyone yet.`}
           </EmptyState>
         )}
-      </Box>
+      </Card>
 
       {files.length ? (
         <p className="mt-4 text-sm text-ink-3">

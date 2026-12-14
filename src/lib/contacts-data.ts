@@ -116,8 +116,8 @@ export async function contactsPerFile(athleteId: string): Promise<Map<string, nu
 }
 
 /**
- * Whether the player sees the Contact Register (on the dashboard and in the
- * menu): on a plan that includes it, or with a list or files kept from before.
+ * Whether the player sees the Contact Register (its page, and its place in
+ * the menu): on a plan that includes it, or with a list or files kept from before.
  */
 export const showsContactRegister = cache(async (athleteId: string, included: boolean): Promise<boolean> => {
   if (included) return true;

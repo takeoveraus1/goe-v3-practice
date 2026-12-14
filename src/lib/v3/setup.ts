@@ -1,5 +1,5 @@
 /**
- * The order a plan is set up in, matching the dashboard from top to bottom:
+ * The order a plan is set up in, matching the menu:
  * Identity → Player Development (a training block) → Pathways (the roadmap)
  * → Action Steps (shown under the roadmap, in Pathways).
  * Each part opens once the one before it is done. Action Steps aren't on the

@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { fillAboutMe, login } from "./helpers";
+import { fillAboutMe, login, openFromMenu } from "./helpers";
 
 /** Service tiers: each plan only opens what it includes. */
 
@@ -41,7 +41,7 @@ test("sign-up offers the three plans, and only plans with reminders ask for a mo
 
 test("a free-profile player only gets the profile, not the paid features", async ({ page }) => {
   await login(page, "tom@goe.test");
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Identity", "Development", "Pathways"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "Development", "Pathways"]);
   await expect(page.getByText("Add your mobile number")).toHaveCount(0);
 
   for (const [path, heading] of [
@@ -76,7 +76,11 @@ test("the coach changes a player's plan and their access follows straight away",
   // New players fill in About me first.
   await expect(page).toHaveURL(/\/athlete\/about\?welcome=1$/);
   await fillAboutMe(page);
+  await openFromMenu(page, "Development");
+  await expect(page.getByRole("heading", { level: 1, name: "Player Development" })).toBeVisible();
   await expect(page.getByRole("link", { name: "This week's sessions" })).toHaveCount(0);
+  await openFromMenu(page, "Pathways");
+  await expect(page.getByRole("heading", { level: 1, name: "Pathways" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Most pressing goal and action steps" })).toHaveCount(0);
 
   // The coach sees the plan on the roster and moves Casey to Self-directed.
@@ -89,9 +93,11 @@ test("the coach changes a player's plan and their access follows straight away",
 
   // Casey now has the schedule and check-ins – and is asked for a mobile for reminders.
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Identity", "Development", "Pathways", "Contacts", "Check-ins"]);
-  await expect(page.getByText("Add your mobile number")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link")).toHaveText(["Dashboard", "Development", "Pathways", "Contacts", "Check-ins"]);
   await expect(page.getByRole("heading", { name: "Most pressing goal and action steps" })).toBeVisible();
+  await openFromMenu(page, "Dashboard");
+  await expect(page.getByText("Add your mobile number")).toBeVisible();
+  await openFromMenu(page, "Development");
   await page.getByRole("link", { name: "This week's sessions" }).click();
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   await page.getByLabel("Mobile number").fill("0491 570 313");
@@ -106,13 +112,15 @@ test("the coach changes a player's plan and their access follows straight away",
 
 test("the end-of-block report is closed on the free profile – page and PDF", async ({ page, browser }) => {
   await login(page, "mia@goe.test");
+  await openFromMenu(page, "Development");
   await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
   await expect(page).toHaveURL(/\/report$/);
   const reportPath = new URL(page.url()).pathname;
   const pdfHref = (await page.getByRole("link", { name: "Download PDF" }).getAttribute("href"))!;
 
   await setPlan(browser, /^Mia Chen/, "free", "Free profile");
-  await page.goto("/athlete");
+  await page.goto("/athlete/development");
+  await expect(page.getByRole("heading", { name: "Return to play" })).toBeVisible();
   await expect(page.getByRole("link", { name: /End-of-block report/ })).toHaveCount(0);
   await page.goto(reportPath);
   await expect(page.getByRole("heading", { name: "The end-of-block report isn't part of your plan" })).toBeVisible();
@@ -162,6 +170,7 @@ test("GOE Directed players get no nudges, and the coach sees who's due an end-of
   await login(page, "jordan@goe.test");
   await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "End-of-block call" })).toHaveCount(0);
+  await openFromMenu(page, "Development");
   await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
   await expect(page.getByText("Your consultant goes through this with you in your fortnightly calls.")).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Plan suggestion" })).toHaveCount(0);

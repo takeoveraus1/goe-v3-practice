@@ -53,7 +53,7 @@ function GoalSection({ horizon, defaults, errors }: { horizon: (typeof V3_GOAL_H
       <div className="mt-5">
         <p className="text-sm font-medium text-ink-2">Action steps, in order</p>
         <p className="mt-0.5 text-xs text-ink-3">
-          Step by step – what has to happen, first to last, and when each is due. Steps are ticked off on the dashboard, and keep their ticks when you edit them
+          Step by step – what has to happen, first to last, and when each is due. Steps are ticked off on the Pathways page, and keep their ticks when you edit them
           here.
         </p>
         <ol className="mt-3 space-y-2">

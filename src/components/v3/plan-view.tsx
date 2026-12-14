@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { V3_GOAL_HORIZONS, V3_MAX_CATEGORIES, v3ArchetypeName, v3ContextName, v3TrendName } from "@/config/v3";
+import { V3_GOAL_HORIZONS, V3_MAX_CATEGORIES, V3_VERSION_LABEL, v3ArchetypeName, v3ContextName, v3TrendName } from "@/config/v3";
 import type { Role } from "@/db/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, relativeDay, startOfWeek } from "@/lib/dates";
@@ -48,10 +48,9 @@ function weekRows(sessions: readonly WeekSession[], block: { categories: Readonl
 }
 
 /**
- * The dashboard, top to bottom: Identity → Player Development → Pathways
- * (→ Contact Register, added by PlanBody). The same for the athlete and their
- * coach. The section list lives in src/config/dashboard.ts, which the menu is
- * built from too, so the two always match.
+ * The player's pages: the dashboard (Identity), Player Development and
+ * Pathways – the same for the athlete and their coach. The page list lives in
+ * src/config/dashboard.ts, which the menu is built from too.
  */
 
 const day = (iso: string) => formatDate(iso, { weekday: "short", day: "numeric", month: "short" });
@@ -66,10 +65,46 @@ function EditLink({ href, label = "Edit" }: { href: string; label?: string }) {
   );
 }
 
-/** One of the dashboard's main sections. Its id is what the menu jumps to. */
-export function Section({ id, title, description, action, children }: { id: string; title: string; description: string; action?: ReactNode; children: ReactNode }) {
+/**
+ * One part of the plan. On the dashboard it's a card with its own heading; on
+ * a page of its own (`page`), its heading is the page's title – h1 for the
+ * player, h2 for a consultant (whose page title is the player's name).
+ */
+export function Section({
+  id,
+  title,
+  description,
+  action,
+  page,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  action?: ReactNode;
+  page?: "h1" | "h2";
+  children: ReactNode;
+}) {
+  if (page) {
+    const Heading = page;
+    return (
+      <section id={id} aria-labelledby={`${id}-title`}>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            {page === "h1" ? <p className="text-xs font-medium uppercase tracking-wider text-accent">{V3_VERSION_LABEL}</p> : null}
+            <Heading id={`${id}-title`} className={page === "h1" ? "mt-1 text-2xl font-semibold tracking-tight sm:text-3xl" : "text-xl font-semibold tracking-tight"}>
+              {title}
+            </Heading>
+            <p className="mt-2 max-w-2xl text-sm text-ink-3">{description}</p>
+          </div>
+          {action ? <div className="shrink-0">{action}</div> : null}
+        </div>
+        <Card className="p-5">{children}</Card>
+      </section>
+    );
+  }
   return (
-    <Card id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24">
+    <Card id={id} aria-labelledby={`${id}-title`}>
       <div className="flex items-start justify-between gap-4 px-5 pt-5">
         <div className="min-w-0">
           <h2 id={`${id}-title`} className="text-lg font-semibold">
@@ -134,7 +169,7 @@ function LockedNote({ lock, base }: { lock: V3SetupStep; base: string }) {
   );
 }
 
-/** Shown until every part is set up, in the same order as the dashboard. Each part opens once the one before it is done. */
+/** Shown until every part is set up, in the same order as the menu. Each part opens once the one before it is done. */
 function GettingStarted({ steps, base, you }: { steps: V3SetupStep[]; base: string; you: boolean }) {
   const next = v3NextSetupStep(steps);
   if (!next) return null;
@@ -142,7 +177,7 @@ function GettingStarted({ steps, base, you }: { steps: V3SetupStep[]; base: stri
     <Card className="border-practice-line p-5">
       <h2 className="font-semibold">Set up the plan in this order</h2>
       <p className="mt-1 text-sm text-ink-3">
-        Each part opens once the one before it is done. They match the sections of this page, from top to bottom.
+        Each part opens once the one before it is done. They match the pages in the menu, in order.
         {you ? " Your consultant fills in Pathways with you." : ""}
       </p>
       <ol className={cn("mt-4 grid gap-2 sm:grid-cols-2", steps.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
@@ -271,6 +306,7 @@ function TrainingBlockSection({
   features,
   lock,
   week,
+  page,
 }: {
   plan: V3Plan;
   today: string;
@@ -279,6 +315,7 @@ function TrainingBlockSection({
   /** The earlier part to do first, while a first block can't be added yet. */
   lock: V3SetupStep | null;
   week: WeekData;
+  page: "h1" | "h2";
 }) {
   const showReports = features.has("reports");
   const block = plan.currentBlock ?? plan.nextBlock;
@@ -292,7 +329,7 @@ function TrainingBlockSection({
 
   if (!block) {
     return (
-      <Section id="development" title={SECTION_TITLE.development} description={`The training block: its dates and up to ${V3_MAX_CATEGORIES} focus areas, rated each week.`}>
+      <Section id="development" page={page} title={SECTION_TITLE.development} description={`The training block: its dates and up to ${V3_MAX_CATEGORIES} focus areas, rated each week.`}>
         <Empty action={lock ? <LockedNote lock={lock} base={base} /> : newBlock}>No training block yet. Set the dates and up to {V3_MAX_CATEGORIES} things to work on.</Empty>
         {features.has("schedule") ? (
           <Link href={`${base}/week`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-practice hover:underline">
@@ -312,9 +349,10 @@ function TrainingBlockSection({
   return (
     <Section
       id="development"
+      page={page}
       title={SECTION_TITLE.development}
       description="The training block, week by week: everything planned each week, and how each focus area is trending."
-      action={<EditLink href={`${base}/blocks/${block.id}`} />}
+      action={<EditLink href={`${base}/blocks/${block.id}`} label="Edit block" />}
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -475,6 +513,7 @@ function PathwaysSection({
   return (
     <Section
       id="pathways"
+      page={you ? "h1" : "h2"}
       title={SECTION_TITLE.pathways}
       description={
         you
@@ -653,47 +692,90 @@ function PressingGoal({
   );
 }
 
-export function PlanView({
-  plan,
-  today,
-  base,
-  viewerRole,
-  features,
-  profile,
-  week,
-  stepsInPlan = true,
-}: {
+interface ViewProps {
   plan: V3Plan;
   today: string;
   base: string;
   viewerRole: Role;
-  features: ReadonlySet<Feature>;
+}
+
+/** The dashboard: the setup guide (until everything's set up), then Identity – the Player Profile and archetype. */
+export function DashboardView({
+  plan,
+  today,
+  base,
+  viewerRole,
+  profile,
+  stepsInPlan = true,
+}: ViewProps & {
   /** The Player Profile card: About me and the photo. */
   profile: PlayerProfileData;
-  /** Sessions for the weekly tables in Player Development. */
-  week: WeekData;
   /** False when the player's own plan has no action steps (the free profile). */
   stepsInPlan?: boolean;
 }) {
-  // Each part opens once the one before it is done (anything already filled in stays open).
   const steps = v3PlanSetupSteps(plan);
   return (
     <div className="space-y-4">
       <GettingStarted steps={stepsInPlan ? steps : steps.filter((s) => s.key !== "steps")} base={base} you={viewerRole === "athlete"} />
       <IdentitySection plan={plan} base={base} you={viewerRole === "athlete"} today={today} profile={profile} />
-      <TrainingBlockSection plan={plan} today={today} base={base} features={features} lock={v3SetupLock(steps, "block")} week={week} />
-      <PathwaysSection
-        plan={plan}
-        today={today}
-        base={base}
-        you={viewerRole === "athlete"}
-        lock={v3SetupLock(steps, "roadmap")}
-        steps={
-          features.has("action_steps") ? (
-            <PressingGoal plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} canEdit={viewerRole === "coach"} />
-          ) : null
-        }
-      />
     </div>
+  );
+}
+
+/** The Player Development page: the training block, week by week. */
+export function DevelopmentView({
+  plan,
+  today,
+  base,
+  viewerRole,
+  features,
+  week,
+}: ViewProps & {
+  features: ReadonlySet<Feature>;
+  /** Sessions for the weekly tables. */
+  week: WeekData;
+}) {
+  // Each part opens once the one before it is done (anything already filled in stays open).
+  const steps = v3PlanSetupSteps(plan);
+  return (
+    <TrainingBlockSection
+      plan={plan}
+      today={today}
+      base={base}
+      features={features}
+      lock={v3SetupLock(steps, "block")}
+      week={week}
+      page={viewerRole === "athlete" ? "h1" : "h2"}
+    />
+  );
+}
+
+/** The Pathways page: the 3-year aim, the roadmap, and the most pressing goal with its action steps. */
+export function PathwaysView({
+  plan,
+  today,
+  base,
+  viewerRole,
+  features,
+  stepsInPlan = true,
+}: ViewProps & {
+  features: ReadonlySet<Feature>;
+  /** False when the player's own plan has no action steps (the free profile). */
+  stepsInPlan?: boolean;
+}) {
+  const steps = v3PlanSetupSteps(plan);
+  return (
+    <PathwaysSection
+      plan={plan}
+      today={today}
+      base={base}
+      you={viewerRole === "athlete"}
+      lock={v3SetupLock(steps, "roadmap")}
+      steps={
+        features.has("action_steps") ? (
+          <PressingGoal plan={plan} today={today} base={base} inPlan={stepsInPlan} lock={v3SetupLock(steps, "steps")} canEdit={viewerRole === "coach"} />
+        ) : null
+      }
+    />
   );
 }

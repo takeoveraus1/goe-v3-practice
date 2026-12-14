@@ -19,11 +19,7 @@ import { DeleteBlockButton } from "./forms/delete-block-button";
 import { V3GoalsForm, type V3GoalDefaults } from "./forms/goals-form";
 import { V3ProfileForm } from "./forms/profile-form";
 import { V3RoadmapForm } from "./forms/roadmap-form";
-import { CheckInStatusLine, PlanView, Section } from "./plan-view";
-import { ContactsHome } from "@/components/contacts/contacts-home";
-import { SECTION_TITLE } from "@/config/dashboard";
-import { db } from "@/db";
-import { showsContactRegister } from "@/lib/contacts-data";
+import { CheckInStatusLine, DashboardView, DevelopmentView, PathwaysView } from "./plan-view";
 import { getPhotoUrl } from "@/lib/photo-data";
 import { getSessionsBetween } from "@/lib/schedule/data";
 import { getPlayerDetails } from "@/lib/player-details-data";
@@ -51,10 +47,26 @@ async function loadPlan(athleteId: string) {
   return { plan, today };
 }
 
-function EditHeader({ base, title, description, action, backLabel = "Back to the dashboard" }: { base: string; title: string; description?: ReactNode; action?: ReactNode; backLabel?: string }) {
+/** An edit page's title, with a link back to the page it belongs to (the dashboard unless `back` says otherwise). */
+function EditHeader({
+  base,
+  title,
+  description,
+  action,
+  back,
+  backLabel = "Back to the dashboard",
+}: {
+  base: string;
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode;
+  /** Where "back" goes, after the base path. */
+  back?: string;
+  backLabel?: string;
+}) {
   return (
     <div className="mb-6">
-      <Link href={base} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink">
+      <Link href={`${base}${back ?? ""}`} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink">
         <ChevronLeft className="size-4" aria-hidden />
         {backLabel}
       </Link>
@@ -69,94 +81,83 @@ function EditHeader({ base, title, description, action, backLabel = "Back to the
   );
 }
 
-export async function PlanBody({
+interface PlanPageProps extends BodyProps {
+  viewerRole: Role;
+  saved?: string | string[];
+}
+
+/** The dashboard: the setup guide, then Identity (the Player Profile and archetype). */
+export async function DashboardBody({
   athleteId,
   base,
   viewerRole,
   saved,
   header,
   footer,
-}: BodyProps & { viewerRole: Role; saved?: string | string[]; header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
-  const [loaded, features, managed, tier, details, photo, now] = await Promise.all([
+}: PlanPageProps & { header?: (plan: Awaited<ReturnType<typeof loadPlan>>) => ReactNode; footer?: ReactNode }) {
+  const [loaded, managed, tier, details, photo] = await Promise.all([
     loadPlan(athleteId),
-    viewerFeatures({ role: viewerRole }, athleteId),
     isManagedPlayer(athleteId),
     getAthleteTier(athleteId),
     getPlayerDetails(athleteId),
     getPhotoUrl(athleteId),
-    viewerNow(),
   ]);
-  // The weekly tables in Player Development: the sessions in the block on show.
-  const block = loaded.plan.currentBlock ?? loaded.plan.nextBlock;
-  const sessions = block && features.has("schedule") ? await getSessionsBetween(athleteId, block.startDate, block.endDate) : [];
-  // The free profile has no action steps. Its consultant can still see them, with a note.
-  const stepsInPlan = managed || hasFeature(tier, "action_steps");
   return (
     <>
       {header ? header(loaded) : null}
       <SavedNotice saved={saved} />
-      <PlanView
+      <DashboardView
         plan={loaded.plan}
         today={loaded.today}
         base={base}
         viewerRole={viewerRole}
-        features={features}
-        stepsInPlan={stepsInPlan}
+        // The free profile has no action steps. Its consultant can still see them, with a note.
+        stepsInPlan={managed || hasFeature(tier, "action_steps")}
         // A player's details are theirs; a consultant changes them only for players they manage.
         profile={{ name: loaded.plan.athlete.name, details, photo, editHref: viewerRole === "athlete" || managed ? `${base}/about` : null }}
-        // Players leave feedback on their own sessions; a consultant does it for players they manage.
-        week={{ sessions, now, canLog: viewerRole === "athlete" || managed }}
       />
-      <ContactRegisterSection athleteId={athleteId} base={base} viewerRole={viewerRole} managed={managed} included={hasFeature(tier, "contacts")} />
       {footer}
     </>
   );
 }
 
-/**
- * The dashboard's last section: the player's contacts list. Players see it
- * when their plan has it, or when they kept a list from before; a consultant
- * always sees it, and keeps it for the players they manage.
- */
-async function ContactRegisterSection({
-  athleteId,
-  base,
-  viewerRole,
-  managed,
-  included,
-}: {
-  athleteId: string;
-  base: string;
-  viewerRole: Role;
-  managed: boolean;
-  included: boolean;
-}) {
-  const you = viewerRole === "athlete";
-  if (you && !(await showsContactRegister(athleteId, included))) return null;
-  const player = await db.query.users.findFirst({ columns: { name: true }, where: (u, { eq }) => eq(u.id, athleteId) });
+/** Player Development: the training block, with a table for each week. */
+export async function DevelopmentBody({ athleteId, base, viewerRole, saved }: PlanPageProps) {
+  const [loaded, features, managed, now] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId), isManagedPlayer(athleteId), viewerNow()]);
+  // The weekly tables: the sessions in the block on show.
+  const block = loaded.plan.currentBlock ?? loaded.plan.nextBlock;
+  const sessions = block && features.has("schedule") ? await getSessionsBetween(athleteId, block.startDate, block.endDate) : [];
   return (
-    <Section
-      id="contacts"
-      title={SECTION_TITLE.contacts}
-      description={
-        you
-          ? "Your list of coaches, scouts, recruiters and trainers. Add to it, keep it up to date, and note when you were last in touch. Your consultant can see it too."
-          : managed
-            ? "Their list of coaches, scouts, recruiters and trainers. Add people, keep it up to date, and note when they were last in touch."
-            : "The player's list of coaches, scouts, recruiters and trainers. They keep it themselves – you can see it and download it."
-      }
-    >
-      <ContactsHome
-        athleteId={athleteId}
-        base={`${base}/contacts`}
-        canEdit={you ? included : managed}
-        locked={you && !included}
-        forConsultant={!you}
-        playerName={player?.name ?? "This player"}
-        params={{}}
-        embedded
+    <>
+      <SavedNotice saved={saved} />
+      <DevelopmentView
+        plan={loaded.plan}
+        today={loaded.today}
+        base={base}
+        viewerRole={viewerRole}
+        features={features}
+        // Players leave feedback on their own sessions; a consultant does it for players they manage.
+        week={{ sessions, now, canLog: viewerRole === "athlete" || managed }}
       />
-    </Section>
+    </>
+  );
+}
+
+/** Pathways: the 3-year aim, the roadmap, and the most pressing goal with its action steps. */
+export async function PathwaysBody({ athleteId, base, viewerRole, saved }: PlanPageProps) {
+  const [loaded, features, managed, tier] = await Promise.all([loadPlan(athleteId), viewerFeatures({ role: viewerRole }, athleteId), isManagedPlayer(athleteId), getAthleteTier(athleteId)]);
+  return (
+    <>
+      <SavedNotice saved={saved} />
+      <PathwaysView
+        plan={loaded.plan}
+        today={loaded.today}
+        base={base}
+        viewerRole={viewerRole}
+        features={features}
+        stepsInPlan={managed || hasFeature(tier, "action_steps")}
+      />
+    </>
   );
 }
 
@@ -218,7 +219,13 @@ export async function GoalsEditBody({ athleteId, base }: BodyProps) {
   }
   return (
     <>
-      <EditHeader base={base} title="Action Steps" description="The most pressing goal (and a longer-term one if you like), broken into steps, in order. Tick steps off on the dashboard." />
+      <EditHeader
+        base={base}
+        back="/pathways"
+        backLabel="Back to Pathways"
+        title="Action Steps"
+        description="The most pressing goal (and a longer-term one if you like), broken into steps, in order. The player ticks steps off on the Pathways page."
+      />
       <V3GoalsForm athleteId={athleteId} cancelHref={base} defaults={defaults} />
     </>
   );
@@ -230,7 +237,7 @@ export async function RoadmapEditBody({ athleteId, base }: BodyProps) {
   if (locked) return locked;
   return (
     <>
-      <EditHeader base={base} title="Pathways" description="Where the player is aiming to be in about three years – which team, and what role in that team – and the stages of the next 6–12 months that get them there." />
+      <EditHeader base={base} back="/pathways" backLabel="Back to Pathways" title="Pathways" description="Where the player is aiming to be in about three years – which team, and what role in that team – and the stages of the next 6–12 months that get them there." />
       <V3RoadmapForm
         athleteId={athleteId}
         cancelHref={base}
@@ -259,7 +266,7 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
     };
     return (
       <>
-        <EditHeader base={base} title={`Edit ${block.name}`} action={<DeleteBlockButton athleteId={athleteId} blockId={block.id} name={block.name} />} />
+        <EditHeader base={base} back="/development" backLabel="Back to Player Development" title={`Edit ${block.name}`} action={<DeleteBlockButton athleteId={athleteId} blockId={block.id} name={block.name} />} />
         <V3BlockForm athleteId={athleteId} defaults={defaults} cancelHref={base} />
       </>
     );
@@ -283,7 +290,7 @@ export async function BlockEditBody({ athleteId, base, blockId }: BodyProps & { 
   };
   return (
     <>
-      <EditHeader base={base} title="New training block" description="When it starts, when it finishes, when it gets reviewed, and up to four focus areas." />
+      <EditHeader base={base} back="/development" backLabel="Back to Player Development" title="New training block" description="When it starts, when it finishes, when it gets reviewed, and up to four focus areas." />
       <V3BlockForm athleteId={athleteId} defaults={defaults} cancelHref={base} carriedFrom={last?.name ?? null} />
     </>
   );
@@ -347,7 +354,7 @@ export async function NewCheckInBody({
   if (!block) {
     return (
       <>
-        <EditHeader base={`${base}/check-ins`} backLabel="Back to check-ins" title="Weekly check-in" />
+        <EditHeader base={base} back="/check-ins" backLabel="Back to check-ins" title="Weekly check-in" />
         <Card>
           <EmptyState icon={NotebookPen} title="No training block running" action={<ButtonLink href={`${base}/blocks/new`}>Set up a block</ButtonLink>}>
             {plan.nextBlock

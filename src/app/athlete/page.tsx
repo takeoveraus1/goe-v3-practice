@@ -3,7 +3,7 @@ import { LinkCoachForm } from "@/components/forms/link-coach-form";
 import { MobileNumberPrompt } from "@/components/schedule/bodies";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Card } from "@/components/ui/card";
-import { PlanBody } from "@/components/v3/pages";
+import { DashboardBody } from "@/components/v3/pages";
 import { V3_VERSION_LABEL } from "@/config/v3";
 import { requireAthlete } from "@/lib/auth/dal";
 import { formatLongDate } from "@/lib/dates";
@@ -21,7 +21,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
   const [{ saved }, phone, tier] = await Promise.all([searchParams, getMobileNumber(user.id), getAthleteTier(user.id)]);
   const reminders = hasFeature(tier, "reminders");
   return (
-    <PlanBody
+    <DashboardBody
       athleteId={user.id}
       base="/athlete"
       viewerRole="athlete"
@@ -35,7 +35,7 @@ export default async function V3AthleteDashboard({ searchParams }: PageProps<"/a
           <PageHeader
             eyebrow={`${V3_VERSION_LABEL} · ${formatLongDate(today)}`}
             title={`Hey ${plan.athlete.name.split(" ")[0]}`}
-            description="Who you are as a player, how your training is going, where you're heading, and the steps to get there."
+            description="Your player profile and archetype. Your training, your pathway and your contacts each have their own page in the menu."
           />
           {reminders && !phone ? <MobileNumberPrompt /> : null}
           {call ? <EndOfBlockCallCard call={call} today={today} reportHref={`/athlete/blocks/${call.block.id}/report`} /> : null}

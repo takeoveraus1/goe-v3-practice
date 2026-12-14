@@ -12,7 +12,8 @@ export default async function CoachContactsPage({ params, searchParams }: PagePr
   const [query, player] = await Promise.all([searchParams, db.query.users.findFirst({ columns: { name: true }, where: (u, { eq }) => eq(u.id, athleteId) })]);
   return (
     <div className="max-w-5xl">
-      <p className="mb-4 text-sm text-ink-3">
+      <h2 className="text-xl font-semibold tracking-tight">Contact Register</h2>
+      <p className="mb-4 mt-2 text-sm text-ink-3">
         {profile.managed
           ? "Their list of coaches, scouts, recruiters and trainers. Add people, keep it up to date, and note when they were last in touch."
           : "The player's list of coaches, scouts, recruiters and trainers. They keep it themselves – you can see it and download it."}

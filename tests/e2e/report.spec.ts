@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openFromMenu } from "./helpers";
 
 /** End-of-block report: focus areas + hours, pathways + progress, reflections + journal, and the PDF. */
 
 test("a player opens their end-of-block report and downloads it as a PDF @mobile", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await openFromMenu(page, "Development");
   await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
   await expect(page).toHaveURL(/\/athlete\/blocks\/[^/]+\/report$/);
   await expect(page.getByRole("heading", { level: 1, name: "Pre-season: run the team" })).toBeVisible();
@@ -43,6 +44,7 @@ test("a player opens their end-of-block report and downloads it as a PDF @mobile
 
 test("only the player and their coach can see a report", async ({ page, browser }) => {
   await login(page, "jordan@goe.test");
+  await openFromMenu(page, "Development");
   await page.getByRole("link", { name: "End-of-block report (so far)" }).click();
   await expect(page).toHaveURL(/\/report$/);
   const reportPath = new URL(page.url()).pathname;
@@ -63,7 +65,7 @@ test("only the player and their coach can see a report", async ({ page, browser 
   expect((await anon.request.get(`${test.info().project.use.baseURL}${pdfHref}`)).status()).toBe(404);
   await anon.close();
 
-  // The coach can open it from the athlete's dashboard.
+  // The coach can open it from the athlete's Development page.
   const coach = await browser.newContext();
   const coachPage = await coach.newPage();
   await login(coachPage, "coach@goe.test");
@@ -78,6 +80,7 @@ test("only the player and their coach can see a report", async ({ page, browser 
 
 test("finished blocks have a report too, and the week links to the report", async ({ page }) => {
   await login(page, "jordan@goe.test");
+  await openFromMenu(page, "Development");
   await page.getByRole("link", { name: "End-of-block report: Off-season base" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Off-season base" })).toBeVisible();
   await expect(page.getByText("Block finished", { exact: false })).toBeVisible();
